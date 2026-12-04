@@ -25,8 +25,6 @@ export async function GET() {
 
     const pData = await pRes.json().catch(() => null);
     const resultData = await resultRes.json().catch(() => null);
-    console.log(pData);
-    console.log(resultData);
 
     if (!pRes.ok || !resultRes.ok) {
       return NextResponse.json(
