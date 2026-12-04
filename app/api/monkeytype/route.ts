@@ -19,10 +19,14 @@ export async function GET() {
     const pData = await pRes.json();
     const resultData = await resultRes.json();
 
-    // Return combined data to the frontend
+    // Return combined data to the frontend with caching
     return NextResponse.json({
       profile: pData.data,
       result: resultData.data
+    }, {
+      headers: {
+        'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=600',
+      },
     });
   } catch (error) {
     return NextResponse.json({ error: 'Failed to fetch Monkeytype data' }, { status: 500 });

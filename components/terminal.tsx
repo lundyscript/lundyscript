@@ -1,10 +1,9 @@
 "use client"
 
 import type React from "react"
-import { ArrowDown, ArrowUp, CloudCog } from "lucide-react"
+import { ArrowDown, ArrowUp } from "lucide-react"
 import { useState, useEffect, useRef, type KeyboardEvent } from "react"
 import { HyperText } from "@/components/magicui/hyper-text"
-import axios from "axios"
 import Image from "next/image"
 
 type CommandOutput = {
@@ -45,10 +44,25 @@ export const Time = () => {
   );
 }
 
+const BrailleSpinner = () => {
+  const frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+  const [frame, setFrame] = useState(0);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setFrame((prev) => (prev + 1) % frames.length);
+    }, 80);
+    return () => clearInterval(id);
+  }, []);
+
+  return <span className="text-[#B3FC03] text-sm">{frames[frame]}</span>;
+};
+
 export default function Terminal() {
   const [input, setInput] = useState("")
   const [commandHistory, setCommandHistory] = useState<string[]>([])
   const [historyIndex, setHistoryIndex] = useState(-1)
+  const [isLoading, setIsLoading] = useState(false)
   const [output, setOutput] = useState<CommandOutput[]>([
     {
       id: 0,
@@ -93,15 +107,6 @@ export default function Terminal() {
     }
   }, [])
 
-  // Cursor blink effect
-    useEffect(() => {
-      const interval = setInterval(() => {
-        if (cursorRef.current) {
-          cursorRef.current.style.opacity = cursorRef.current.style.opacity === "0" ? "1" : "0"
-        }
-      }, 500)
-      return () => clearInterval(interval)
-    }, [])
 
   // Weather API
   const [weatherData, setWeatherData] = useState<any>(null);
@@ -140,23 +145,42 @@ export default function Terminal() {
       try {
         const response = await fetch('/api/wakatime');
         const result = await response.json();
+        if (!response.ok || result?.error) {
+          console.error("Error fetching WakaTime data:", result?.error || response.status);
+          setWakaTimeData({ error: result?.error || `HTTP ${response.status}`, details: result?.details });
+          return;
+        }
         setWakaTimeData(result);
       } catch (error) {
         console.error("Error fetching WakaTime data:", error);
+        setWakaTimeData({ error: "Failed to fetch WakaTime data" });
       }
     }
     getWakaTimeData();
   }, []);
   const handleCommand = (cmd: string) => {
-    // Add command to history
     setCommandHistory((prev) => [...prev, cmd])
     setHistoryIndex(-1)
 
-    // Process command
     const command = cmd.trim().toLowerCase()
     const commandParts = command.split(" ")
     const mainCommand = commandParts[0]
 
+    if (mainCommand === "clear") {
+      setOutput((prev) => prev.slice(0, 2))
+      return
+    }
+
+    // Show blank line + command immediately
+    setOutput((prev) => [
+      ...prev,
+      { id: prev.length + 1, text: ``, isCommand: false },
+      { id: prev.length + 2, text: `${cmd}`, isCommand: true },
+    ])
+
+    setIsLoading(true)
+
+    // Compute response synchronously
     let response: React.ReactNode
 
     switch (mainCommand) {
@@ -223,14 +247,9 @@ export default function Terminal() {
             <p>Quite fond of puzzles and can say that problem solving is a passion of mine. I have a strong eye for details and design and am always keen on learning new things. Here you will find a selection of my latest works and collaborations, ask for freelance work, or just send me an invitation to grab a coffee together, virtually or not.</p>
             <p><a href="https://drive.google.com/file/d/1iLV0r6rV-920GaBvW1_uqBjyG9OPVBmp/view?usp=sharing" target="_blank" rel="noopener noreferrer" className="text-[#B3FC03] hover:underline hover:underline-offset-4"><HyperText as={"span"} animateOnHover={true} className="lowercase">DOWNLOAD MY RESUME</HyperText></a><svg className="text-[#B3FC03] inline ml-1" data-testid="geist-icon" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16"><path d="M11.5 9.75V11.25C11.5 11.3881 11.3881 11.5 11.25 11.5H4.75C4.61193 11.5 4.5 11.3881 4.5 11.25L4.5 4.75C4.5 4.61193 4.61193 4.5 4.75 4.5H6.25H7V3H6.25H4.75C3.7835 3 3 3.7835 3 4.75V11.25C3 12.2165 3.7835 13 4.75 13H11.25C12.2165 13 13 12.2165 13 11.25V9.75V9H11.5V9.75ZM8.5 3H9.25H12.2495C12.6637 3 12.9995 3.33579 12.9995 3.75V6.75V7.5H11.4995V6.75V5.56066L8.53033 8.52978L8 9.06011L6.93934 7.99945L7.46967 7.46912L10.4388 4.5H9.25H8.5V3Z" fill="currentColor"></path></svg></p>
             <br/>
-            {/* &#x1F865; symbol arrow */}
           </div>
         )
         break
-
-      case "clear":
-          output.length = 2
-          return
 
       case "contact":
           response = (
@@ -312,116 +331,296 @@ export default function Terminal() {
         )
         break
       
-      case "performance":
-        if (!monkeyTypeData && !wakaTimeData) {
+      case "performance": {
+        const monkeyOk =
+          monkeyTypeData &&
+          !monkeyTypeData.error &&
+          Array.isArray(monkeyTypeData.result) &&
+          monkeyTypeData.result.length > 0;
+        const wakaOk =
+          wakaTimeData &&
+          !wakaTimeData.error &&
+          wakaTimeData.profile &&
+          wakaTimeData.result;
+
+        if (!monkeyOk && !wakaOk) {
           response = (
             <div>
-              <p>Error loading data.</p>
-              <br/>
+              <p className="text-[#ff3c41]">Error loading performance data.</p>
+              {wakaTimeData?.error && (
+                <p className="text-[#ff3c41]">
+                  WakaTime: {String(wakaTimeData.error)}
+                  {wakaTimeData.details ? ` (${JSON.stringify(wakaTimeData.details)})` : ""}
+                </p>
+              )}
+              {monkeyTypeData?.error && (
+                <p className="text-[#ff3c41]">Monkeytype: {String(monkeyTypeData.error)}</p>
+              )}
+              <br />
             </div>
-          )
+          );
         } else {
-          const highestwpm = Math.max(...monkeyTypeData.result.map((o: { wpm: number; }) => o.wpm));
-          const averagewpm = (monkeyTypeData.result.reduce((acc: number, curr: { wpm: number; }) => acc + curr.wpm, 0) / monkeyTypeData.result.length).toFixed(2);
-          const highestaccuracy = Math.max(...monkeyTypeData.result.map((o: { acc: number; }) => o.acc));
-          const averageaccuracy = (monkeyTypeData.result.reduce((acc: number, curr: { acc: number; }) => acc + curr.acc, 0) / monkeyTypeData.result.length).toFixed(2);
-          const highestconsistency = Math.max(...monkeyTypeData.result.map((o: { consistency: number; }) => o.consistency));
-          const averageconsistency = (monkeyTypeData.result.reduce((acc: number, curr: { consistency: number; }) => acc + curr.consistency, 0) / monkeyTypeData.result.length).toFixed(2);
-          const start = new Date(wakaTimeData.profile.range.start);
-          const end = new Date(wakaTimeData.profile.range.end);
-          let categories = [];
-          let category:any[] = [];
-          const raw = wakaTimeData.result.categories;
-          for (let j = 0; j < raw.length; j++) {
-            const category = raw[j];
-            categories.push({name: category.name, total_seconds: category.total_seconds});
+          let monkeySection: React.ReactNode = null;
+          if (monkeyOk) {
+            const highestwpm = Math.max(...monkeyTypeData.result.map((o: { wpm: number }) => o.wpm));
+            const averagewpm = (
+              monkeyTypeData.result.reduce((acc: number, curr: { wpm: number }) => acc + curr.wpm, 0) /
+              monkeyTypeData.result.length
+            ).toFixed(2);
+            const highestaccuracy = Math.max(...monkeyTypeData.result.map((o: { acc: number }) => o.acc));
+            const averageaccuracy = (
+              monkeyTypeData.result.reduce((acc: number, curr: { acc: number }) => acc + curr.acc, 0) /
+              monkeyTypeData.result.length
+            ).toFixed(2);
+            const highestconsistency = Math.max(
+              ...monkeyTypeData.result.map((o: { consistency: number }) => o.consistency),
+            );
+            const averageconsistency = (
+              monkeyTypeData.result.reduce((acc: number, curr: { consistency: number }) => acc + curr.consistency, 0) /
+              monkeyTypeData.result.length
+            ).toFixed(2);
+
+            monkeySection = (
+              <>
+                <tr>
+                  <td colSpan={2}>
+                    Typing skill with{" "}
+                    <a href="https://monkeytype.com/" target="_blank" className="underline italic hover:text-[#B3FC03]">
+                      monkeytype»
+                    </a>{" "}
+                    typing test.
+                  </td>
+                </tr>
+                <tr>
+                  <td>WPM (Words Per Minutes)</td>
+                  <td>
+                    :{" "}
+                    <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">
+                      {highestwpm.toString()}
+                    </HyperText>{" "}
+                    (highest) -{" "}
+                    <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">
+                      {averagewpm.toString()}
+                    </HyperText>{" "}
+                    (average)
+                  </td>
+                </tr>
+                <tr>
+                  <td>Accuracy</td>
+                  <td>
+                    :{" "}
+                    <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">
+                      {highestaccuracy + ` %`}
+                    </HyperText>{" "}
+                    (highest) -{" "}
+                    <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">
+                      {averageaccuracy + ` %`}
+                    </HyperText>{" "}
+                    (average)
+                  </td>
+                </tr>
+                <tr>
+                  <td>Consistency</td>
+                  <td>
+                    :{" "}
+                    <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">
+                      {highestconsistency + ` %`}
+                    </HyperText>{" "}
+                    (highest) -{" "}
+                    <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">
+                      {averageconsistency + ` %`}
+                    </HyperText>{" "}
+                    (average)
+                  </td>
+                </tr>
+                <tr>
+                  <td colSpan={2}>
+                    <br />
+                  </td>
+                </tr>
+              </>
+            );
+          } else {
+            monkeySection = (
+              <tr>
+                <td colSpan={2} className="text-[#ff3c41]">
+                  Monkeytype data unavailable.
+                </td>
+              </tr>
+            );
           }
-          let cumulative_total_category = 0;
-          categories.reduce(function(res: any, value: any) {
-            if (!res[value.name]) {
-              res[value.name] = { name: value.name, total_seconds: 0 , percent: 0};
-              category.push(res[value.name])
-            }
-            res[value.name].total_seconds += value.total_seconds;
-            cumulative_total_category += value.total_seconds;
-            res[value.name].percent = Math.round((res[value.name].total_seconds / cumulative_total_category * 100) * 100) / 100;
-            return res;
-          }, {});
-          category.sort((a, b) => b.total_seconds - a.total_seconds)
-          
-          // let languages = [];
-          // let language:any[] = [];
-          // for (let i = 0; i < wakaTimeData.data.length; i++) {
-          //   const raw = wakaTimeData.data[i]["languages"];
-          //   for (let j = 0; j < raw.length; j++) {
-          //     const language = raw[j];
-          //     languages.push({name: language.name, total_seconds: language.total_seconds});
-          //   }
-          // }
-          // let cumulative_total_language = 0;
-          // languages.reduce(function(res: any, value: any) {
-          //   if (!res[value.name]) {
-          //     res[value.name] = { name: value.name, total_seconds: 0 , percent: 0};
-          //     language.push(res[value.name])
-          //   }
-          //   res[value.name].total_seconds += value.total_seconds;
-          //   cumulative_total_language += value.total_seconds;
-          //   res[value.name].percent = Math.round((res[value.name].total_seconds / cumulative_total_language * 100) * 100) / 100;
-          //   return res;
-          // }, {});
-          // language.sort((a, b) => b.total_seconds - a.total_seconds)
+
+          let wakaSection: React.ReactNode = null;
+          if (wakaOk) {
+            const startRaw = wakaTimeData.result.range?.start ?? wakaTimeData.profile.range?.start;
+            const endRaw = wakaTimeData.result.range?.end ?? wakaTimeData.profile.range?.end;
+            const start = startRaw ? new Date(startRaw) : null;
+            const end = endRaw ? new Date(endRaw) : null;
+            const categories = (wakaTimeData.result.categories ?? []).map((cat: any) => ({
+              name: cat.name,
+              text: cat.text,
+              percent: cat.percent,
+            }));
+            const editor = (wakaTimeData.result.editors ?? []).map((ed: any) => ({
+              name: ed.name,
+              text: ed.text,
+              percent: ed.percent,
+            }));
+            const language = (wakaTimeData.result.languages ?? []).map((lang: any) => ({
+              name: lang.name,
+              text: lang.text,
+              percent: lang.percent,
+            }));
+            const hiddenByPrivacy =
+              wakaTimeData.result.is_coding_activity_visible === false ||
+              wakaTimeData.result.is_category_usage_visible === false ||
+              wakaTimeData.result.is_editor_usage_visible === false ||
+              wakaTimeData.result.is_language_usage_visible === false;
+            const totalText = wakaTimeData.result.human_readable_total ?? "hidden by WakaTime privacy settings";
+            const dailyText =
+              wakaTimeData.result.human_readable_daily_average ?? "hidden by WakaTime privacy settings";
+
+            wakaSection = (
+              <>
+                <tr>
+                  <td colSpan={2}>
+                    The total time i spent on coding activity session time with{" "}
+                    <a href="https://wakatime.com/" target="_blank" className="underline italic hover:text-[#B3FC03]">
+                      wakatime<span className="text-md">»</span>
+                    </a>{" "}
+                    metrics since i joined on{" "}
+                    <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">
+                      {start ? start.toLocaleDateString("ID") : "n/a"}
+                    </HyperText>{" "}
+                    until now{" "}
+                    <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">
+                      {end ? end.toLocaleDateString("ID") : "n/a"}
+                    </HyperText>{" "}
+                    is{" "}
+                    <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">
+                      {wakaTimeData.profile.text ?? "n/a"}
+                    </HyperText>
+                  </td>
+                </tr>
+                <tr>
+                  <td>Over the Last 7 Days</td>
+                  <td>
+                    :{" "}
+                    <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">
+                      {totalText}
+                    </HyperText>
+                  </td>
+                </tr>
+                <tr>
+                  <td>Daily Average</td>
+                  <td>
+                    :{" "}
+                    <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">
+                      {dailyText}
+                    </HyperText>
+                  </td>
+                </tr>
+                {hiddenByPrivacy && (
+                  <tr>
+                    <td colSpan={2} className="italic text-muted-foreground">
+                      Some WakaTime stats are hidden by your WakaTime privacy/display settings.
+                    </td>
+                  </tr>
+                )}
+                <tr>
+                  <td colSpan={2} className="italic text-muted-foreground">
+                    Development breakdown:
+                  </td>
+                </tr>
+                {categories.length > 0 ? (
+                  categories.map((cat: any, i: any) => (
+                    <tr key={`cat-${i}`}>
+                      <td>{cat.name}</td>
+                      <td>
+                        :{" "}
+                        <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">
+                          {cat.text + " (" + cat.percent + "%)"}
+                        </HyperText>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={2}>: <span className="text-muted-foreground">unavailable</span></td>
+                  </tr>
+                )}
+                <tr>
+                  <td colSpan={2} className="italic text-muted-foreground">
+                    Tools usage over the last 7 days:
+                  </td>
+                </tr>
+                {editor.length > 0 ? (
+                  editor.map((ed: any, j: any) => (
+                    <tr key={`ed-${j}`}>
+                      <td>{ed.name}</td>
+                      <td>
+                        :{" "}
+                        <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">
+                          {ed.text + " (" + ed.percent + "%)"}
+                        </HyperText>{" "}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={2}>: <span className="text-muted-foreground">unavailable</span></td>
+                  </tr>
+                )}
+                <tr>
+                  <td colSpan={2} className="italic text-muted-foreground">
+                    Languages usage over the last 7 days:
+                  </td>
+                </tr>
+                {language.length > 0 ? (
+                  language.map((lang: any, k: any) => (
+                    <tr key={`lang-${k}`}>
+                      <td>{lang.name}</td>
+                      <td>
+                        :{" "}
+                        <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">
+                          {lang.text + " (" + lang.percent + "%)"}
+                        </HyperText>{" "}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={2}>: <span className="text-muted-foreground">unavailable</span></td>
+                  </tr>
+                )}
+              </>
+            );
+          } else {
+            wakaSection = (
+              <tr>
+                <td colSpan={2} className="text-[#ff3c41]">
+                  WakaTime data unavailable
+                  {wakaTimeData?.error ? `: ${String(wakaTimeData.error)}` : "."}
+                  {wakaTimeData?.details ? ` (${JSON.stringify(wakaTimeData.details)})` : ""}
+                </td>
+              </tr>
+            );
+          }
+
           response = (
             <div>
               <table>
                 <tbody>
-                  <tr>
-                    <td colSpan={2}>Typing skill with <a href="https://monkeytype.com/" target="_blank" className="underline italic hover:text-[#B3FC03]">monkeytype»</a> typing test.</td>
-                  </tr>
-                  <tr>
-                    <td>WPM (Words Per Minutes)</td>
-                    <td>: <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">{highestwpm.toString()}</HyperText> (highest) - <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">{averagewpm.toString()}</HyperText> (average)</td>
-                  </tr>
-                  <tr>
-                    <td>Accuracy</td>
-                    <td>: <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">{highestaccuracy+` %`}</HyperText> (highest) - <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">{averageaccuracy+` %`}</HyperText> (average)</td>
-                  </tr>
-                  <tr>
-                    <td>Consistency</td>
-                    <td>: <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">{highestconsistency+` %`}</HyperText> (highest) - <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">{averageconsistency+` %`}</HyperText> (average)</td>
-                  </tr>
-                  <tr><td colSpan={2}><br/></td></tr>
-                  <tr>
-                    <td colSpan={2}>The total time i spent on coding activity session time with <a href="https://wakatime.com/" target="_blank" className="underline italic hover:text-[#B3FC03]">wakatime<span className="text-md">»</span></a> metrics since i joined on <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">{start.toLocaleDateString("ID")}</HyperText> until now <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">{end.toLocaleDateString("ID")}</HyperText> is <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">{wakaTimeData.profile.text}</HyperText></td>
-                  </tr>
-                  <tr>
-                    <td>Over the Last 7 Days</td>
-                    <td>: <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">{wakaTimeData.result.human_readable_total}</HyperText></td>
-                  </tr>
-                  <tr>
-                    <td>Daily Average</td>
-                    <td>: <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">{wakaTimeData.result.human_readable_daily_average}</HyperText></td>
-                  </tr>
-                  <tr><td colSpan={2} className="italic text-muted-foreground">Development breakdown:</td></tr>
-                  {category.map((cat: any, i: any) => (
-                    <tr key={i}>
-                      <td>{cat.name}</td>
-                      <td>: <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">{Math.floor(cat.total_seconds / 3600)+' hrs '+Math.floor((cat.total_seconds % 3600) / 60)+' mins'}</HyperText> <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">{`(`+cat.percent+` %)`}</HyperText> </td>
-                    </tr>
-                  ))}
-                  {/* <tr><td colSpan={2} className="italic text-muted-foreground">Languages:</td></tr>
-                  {language.map((lan: any, j: any) => (
-                    <tr key={j}>
-                      <td>{lan.name}</td>
-                      <td>: <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">{Math.floor(lan.total_seconds / 3600)+' hrs '+Math.floor((lan.total_seconds % 3600) / 60)+' mins'}</HyperText> <HyperText as={"span"} animateOnHover={false} className="text-[#B3FC03] lowercase">{`(`+lan.percent+` %)`}</HyperText> </td>
-                    </tr>
-                  ))} */}
+                  {monkeySection}
+                  {wakaSection}
                 </tbody>
               </table>
-              <br/>
+              <br />
             </div>
-          )
+          );
         }
-        break
+        break;
+      }
 
       case "projects":
         response = (
@@ -532,23 +731,13 @@ export default function Terminal() {
         )
     }
 
-    setOutput((prev) => [
-      ...prev,
-      {
-        id: prev.length + 2,
-        text: ``,
-        isCommand: false,
-      },
-      {
-        id: prev.length,
-        text: `${cmd}`,
-        isCommand: true,
-      },
-      {
-        id: prev.length + 1,
-        text: response,
-      },
-    ])
+    setTimeout(() => {
+      setOutput((prev) => [
+        ...prev,
+        { id: prev.length + 1, text: response },
+      ])
+      setIsLoading(false)
+    }, 1200)
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -598,22 +787,32 @@ export default function Terminal() {
             )}
           </div>
         ))}
-        <div className="text-[#92dfa5]">┌──(<span className="font-medium text-[#00BFFF]">guest㉿lundyscript</span>)-[<span className="text-white">~</span>]</div>
-        <div className="flex items-center">
-          <span className="text-[#92dfa5]">└─<span className="font-medium text-[#00BFFF]">$ </span></span>
-            <span>{input}</span>
-            <span ref={cursorRef} className="h-4 w-2 bg-white"></span>
-            <input
-              ref={inputRef}
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              className="opacity-0 absolute left-0 w-0 h-0"
-              aria-label="Terminal input"
-              autoFocus
-            />
-        </div>
+        {isLoading && (
+          <div className="flex items-center mt-1">
+            <BrailleSpinner />
+            <span className="ml-2 text-[#B3FC03]">Thinking</span>
+          </div>
+        )}
+        {!isLoading && (
+          <>
+            <div className="text-[#92dfa5]">┌──(<span className="font-medium text-[#00BFFF]">guest㉿lundyscript</span>)-[<span className="text-white">~</span>]</div>
+            <div className="flex items-center">
+              <span className="text-[#92dfa5]">└─<span className="font-medium text-[#00BFFF]">$ </span></span>
+                <span>{input}</span>
+                <span ref={cursorRef} className="h-4 w-2 bg-white animate-blink"></span>
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  className="opacity-0 absolute left-0 w-0 h-0"
+                  aria-label="Terminal input"
+                  autoFocus
+                />
+            </div>
+          </>
+        )}
       </div>
       <div ref={outputEndRef} />
       <div className="flex justify-end mt-2 text-xs text-gray-500">
