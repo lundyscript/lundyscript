@@ -481,7 +481,7 @@ export default function Terminal() {
               wakaTimeData.result.human_readable_daily_average ?? "hidden by WakaTime privacy settings";
 
             wakaSection = (
-              <>
+              <>perfor
                 <tr>
                   <td colSpan={2}>
                     The total time i spent on coding activity session time with{" "}
@@ -626,6 +626,12 @@ export default function Terminal() {
         response = (
           <div>
             <ul>
+              <li>
+                <a href="https://camilan.vercel.app/" target="_blank" rel="noopener noreferrer" className="text-[#B3FC03]"><HyperText as={"span"} animateOnHover={false}>CAMILAN v1.0</HyperText><span className="text-white/50"> | </span><span className="text-white/50 hover:text-[#B3FC03] hover:underline hover:underline-offset-4">camilan.vercel.app<svg className="inline ml-1" data-testid="geist-icon" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16"><path d="M11.5 9.75V11.25C11.5 11.3881 11.3881 11.5 11.25 11.5H4.75C4.61193 11.5 4.5 11.3881 4.5 11.25L4.5 4.75C4.5 4.61193 4.61193 4.5 4.75 4.5H6.25H7V3H6.25H4.75C3.7835 3 3 3.7835 3 4.75V11.25C3 12.2165 3.7835 13 4.75 13H11.25C12.2165 13 13 12.2165 13 11.25V9.75V9H11.5V9.75ZM8.5 3H9.25H12.2495C12.6637 3 12.9995 3.33579 12.9995 3.75V6.75V7.5H11.4995V6.75V5.56066L8.53033 8.52978L8 9.06011L6.93934 7.99945L7.46967 7.46912L10.4388 4.5H9.25H8.5V3Z" fill="currentColor"></path></svg></span></a>
+                <p>Aplikasi kasir (POS) mobile-first untuk jualan camilan made-to-order.</p>
+                <dl>2026 | Build with NextJS, TypeScript, TailwindCSS, shadcn/ui, Supabase, and Zustand</dl>
+                <br />
+              </li>
               <li>
                 <a href="https://www.langitbirubanyuwangi.com/" target="_blank" rel="noopener noreferrer" className="text-[#B3FC03]"><HyperText as={"span"} animateOnHover={false}>Langit Biru Banyuwangi v1.0</HyperText><span className="text-white/50"> | </span><span className="text-white/50 hover:text-[#B3FC03] hover:underline hover:underline-offset-4">langitbirubanyuwangi.com<svg className="inline ml-1" data-testid="geist-icon" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16"><path d="M11.5 9.75V11.25C11.5 11.3881 11.3881 11.5 11.25 11.5H4.75C4.61193 11.5 4.5 11.3881 4.5 11.25L4.5 4.75C4.5 4.61193 4.61193 4.5 4.75 4.5H6.25H7V3H6.25H4.75C3.7835 3 3 3.7835 3 4.75V11.25C3 12.2165 3.7835 13 4.75 13H11.25C12.2165 13 13 12.2165 13 11.25V9.75V9H11.5V9.75ZM8.5 3H9.25H12.2495C12.6637 3 12.9995 3.33579 12.9995 3.75V6.75V7.5H11.4995V6.75V5.56066L8.53033 8.52978L8 9.06011L6.93934 7.99945L7.46967 7.46912L10.4388 4.5H9.25H8.5V3Z" fill="currentColor"></path></svg></span></a>
                 <p>Content Management System (CMS) Platform Travel Agent</p>
