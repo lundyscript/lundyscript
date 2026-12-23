@@ -80,7 +80,7 @@ body::-webkit-scrollbar{
   /* Default terminal theme (gray, kept in sync with lib/themes.ts) */
   --term-bg: #111111;
   --term-fg: #E5E5E5;
-  --term-muted: #D4D4D4;
+  --term-muted: #A3A3A3;
   --term-accent: #D4D4D4;
   --term-error: #E5484D;
   --term-logo: #D4D4D4;

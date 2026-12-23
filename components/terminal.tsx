@@ -112,19 +112,12 @@ export default function Terminal() {
   const terminalRef = useRef<HTMLDivElement>(null)
   const outputEndRef = useRef<HTMLDivElement>(null)
 
-  // Focus input when terminal is clicked
-  useEffect(() => {
-    const handleClick = () => {
-      if (inputRef.current) {
-        inputRef.current.focus()
-      }
-    }
-    const terminal = terminalRef.current
-    terminal?.addEventListener("click", handleClick)
-    return () => {
-      terminal?.removeEventListener("click", handleClick)
-    }
-  }, [])
+  // Focus input when terminal is tapped/clicked (ignore interactive elements)
+  const handleTerminalPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement
+    if (target.closest("a, button, input, textarea, select")) return
+    inputRef.current?.focus()
+  }
 
   // Auto-scroll to bottom when output changes
   useEffect(() => { 
@@ -936,8 +929,10 @@ export default function Terminal() {
 
   return (
     <div
-      className="bg-term-bg text-term-fg font-mono p-4 min-h-screen flex flex-col text-[10pt] tracking-tighter"
+      className="relative bg-term-bg text-term-fg font-mono p-4 min-h-screen flex flex-col text-[10pt] tracking-tighter"
       ref={terminalRef}
+      onPointerDown={handleTerminalPointer}
+      onClick={handleTerminalPointer}
     >
       <div className="flex-1 overflow-auto whitespace-pre-wrap w-full sm:max-w-2xl md:max-w-2xl lg:max-w-2xl xl: max-w-2xl">
         {output.map((line, i) => (
@@ -966,20 +961,24 @@ export default function Terminal() {
             <div className="flex items-center">
               <span>{input}</span>
               <span ref={cursorRef} className="h-4 w-2 bg-term-fg animate-blink"></span>
-              <input
-                ref={inputRef}
-                type="text"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                className="opacity-0 absolute left-0 w-0 h-0"
-                aria-label="Terminal input"
-                autoFocus
-              />
             </div>
           </Prompt>
         )}
       </div>
+      <input
+        ref={inputRef}
+        type="text"
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        onKeyDown={handleKeyDown}
+        className="absolute bottom-4 left-4 h-px w-px opacity-0 text-base"
+        aria-label="Terminal input"
+        autoFocus
+        autoCapitalize="none"
+        autoCorrect="off"
+        autoComplete="off"
+        spellCheck={false}
+      />
       <div ref={outputEndRef} />
       <div className="flex justify-end mt-2 text-xs text-term-muted/70">
         <div className="flex items-center mr-4">

@@ -285,7 +285,7 @@ export const THEMES: Record<string, Theme> = {
     colors: {
       bg: "#111111",
       fg: "#E5E5E5",
-      muted: "#D4D4D4",
+      muted: "#A3A3A3",
       accent: "#D4D4D4",
       error: "#E5484D",
     },
