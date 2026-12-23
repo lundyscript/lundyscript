@@ -31,11 +31,11 @@ export type Theme = {
 }
 
 export const THEME_STORAGE_KEY = "lundyscript-theme"
-export const DEFAULT_THEME = "default"
+export const DEFAULT_THEME = "gray"
 
 export const THEMES: Record<string, Theme> = {
-  default: {
-    name: "default",
+  lundyscript: {
+    name: "lundyscript",
     label: "Lundyscript",
     description: "Classic lundyscript lime, blue and green.",
     isDark: true,
@@ -351,7 +351,7 @@ export function themeToCssVars(theme: Theme): Record<string, string> {
     "--term-muted": colors.muted,
     "--term-accent": colors.accent,
     "--term-error": colors.error,
-    "--term-logo": theme.name === DEFAULT_THEME ? "#FFFFFF" : colors.accent,
+    "--term-logo": theme.name === "lundyscript" ? "#FFFFFF" : colors.accent,
     "--term-prompt-fg": prompt.promptChar.fg,
     "--term-prompt-error": prompt.promptChar.errorFg,
     "--term-status-success-bg": prompt.status.success.bg,

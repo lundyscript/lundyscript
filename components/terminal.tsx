@@ -842,7 +842,8 @@ export default function Terminal() {
             </div>
           )
         } else {
-          const target = sub === "set" ? args[1] : sub
+          const rawTarget = sub === "set" ? args[1] : sub
+          const target = rawTarget === "default" ? DEFAULT_THEME : rawTarget
           if (sub === "set" && !target) {
             isError = true
             response = (

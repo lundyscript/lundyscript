@@ -77,29 +77,29 @@ body::-webkit-scrollbar{
 }
 
 :root {
-  /* Default terminal theme (kept in sync with lib/themes.ts) */
-  --term-bg: #0C0D11;
-  --term-fg: #FFFFFF;
-  --term-muted: #D1D5DB;
-  --term-accent: #B3FC03;
-  --term-error: #ff3c41;
-  --term-logo: #FFFFFF;
-  --term-prompt-fg: #B3FC03;
-  --term-prompt-error: #ff3c41;
-  --term-status-success-bg: #92dfa5;
-  --term-status-success-fg: #0C0D11;
-  --term-status-error-bg: #ff3c41;
-  --term-status-error-fg: #0C0D11;
-  --term-seg-os-bg: #FFFFFF;
-  --term-seg-os-fg: #1A1A1A;
-  --term-seg-user-bg: #92dfa5;
-  --term-seg-user-fg: #0C0D11;
-  --term-seg-dir-bg: #00BFFF;
-  --term-seg-dir-fg: #0C0D11;
-  --term-seg-git-bg: #B3FC03;
-  --term-seg-git-fg: #0C0D11;
-  --term-seg-time-bg: #2A2F3A;
-  --term-seg-time-fg: #B3FC03;
+  /* Default terminal theme (gray, kept in sync with lib/themes.ts) */
+  --term-bg: #111111;
+  --term-fg: #E5E5E5;
+  --term-muted: #D4D4D4;
+  --term-accent: #D4D4D4;
+  --term-error: #E5484D;
+  --term-logo: #D4D4D4;
+  --term-prompt-fg: #FAFAFA;
+  --term-prompt-error: #E5484D;
+  --term-status-success-bg: #737373;
+  --term-status-success-fg: #FAFAFA;
+  --term-status-error-bg: #737373;
+  --term-status-error-fg: #FAFAFA;
+  --term-seg-os-bg: #F5F5F5;
+  --term-seg-os-fg: #111111;
+  --term-seg-user-bg: #D4D4D4;
+  --term-seg-user-fg: #111111;
+  --term-seg-dir-bg: #A3A3A3;
+  --term-seg-dir-fg: #111111;
+  --term-seg-git-bg: #737373;
+  --term-seg-git-fg: #FAFAFA;
+  --term-seg-time-bg: #4A4A4A;
+  --term-seg-time-fg: #E5E5E5;
 
   --radius: 0.625rem;
   --background: oklch(1 0 0);
