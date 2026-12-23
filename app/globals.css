@@ -6,7 +6,29 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-mono: var(--font-fira-code);
+  --font-mono: var(--font-meslo-nf), var(--font-fira-code), ui-monospace, monospace;
+  --color-term-bg: var(--term-bg);
+  --color-term-fg: var(--term-fg);
+  --color-term-muted: var(--term-muted);
+  --color-term-accent: var(--term-accent);
+  --color-term-error: var(--term-error);
+  --color-term-logo: var(--term-logo);
+  --color-term-prompt-fg: var(--term-prompt-fg);
+  --color-term-prompt-error: var(--term-prompt-error);
+  --color-term-status-success-bg: var(--term-status-success-bg);
+  --color-term-status-success-fg: var(--term-status-success-fg);
+  --color-term-status-error-bg: var(--term-status-error-bg);
+  --color-term-status-error-fg: var(--term-status-error-fg);
+  --color-term-seg-os-bg: var(--term-seg-os-bg);
+  --color-term-seg-os-fg: var(--term-seg-os-fg);
+  --color-term-seg-user-bg: var(--term-seg-user-bg);
+  --color-term-seg-user-fg: var(--term-seg-user-fg);
+  --color-term-seg-dir-bg: var(--term-seg-dir-bg);
+  --color-term-seg-dir-fg: var(--term-seg-dir-fg);
+  --color-term-seg-git-bg: var(--term-seg-git-bg);
+  --color-term-seg-git-fg: var(--term-seg-git-fg);
+  --color-term-seg-time-bg: var(--term-seg-time-bg);
+  --color-term-seg-time-fg: var(--term-seg-time-fg);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -55,6 +77,30 @@ body::-webkit-scrollbar{
 }
 
 :root {
+  /* Default terminal theme (kept in sync with lib/themes.ts) */
+  --term-bg: #0C0D11;
+  --term-fg: #FFFFFF;
+  --term-muted: #D1D5DB;
+  --term-accent: #B3FC03;
+  --term-error: #ff3c41;
+  --term-logo: #FFFFFF;
+  --term-prompt-fg: #B3FC03;
+  --term-prompt-error: #ff3c41;
+  --term-status-success-bg: #92dfa5;
+  --term-status-success-fg: #0C0D11;
+  --term-status-error-bg: #ff3c41;
+  --term-status-error-fg: #0C0D11;
+  --term-seg-os-bg: #FFFFFF;
+  --term-seg-os-fg: #1A1A1A;
+  --term-seg-user-bg: #92dfa5;
+  --term-seg-user-fg: #0C0D11;
+  --term-seg-dir-bg: #00BFFF;
+  --term-seg-dir-fg: #0C0D11;
+  --term-seg-git-bg: #B3FC03;
+  --term-seg-git-fg: #0C0D11;
+  --term-seg-time-bg: #2A2F3A;
+  --term-seg-time-fg: #B3FC03;
+
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -129,12 +175,12 @@ body::-webkit-scrollbar{
     outline-color: var(--ring);
   }
   html, body {
-    background: var(--background);
-    color: var(--foreground);
+    background: var(--term-bg);
+    color: var(--term-fg);
   }
   dl{
     font-style: italic;
-    color: rgba(255,255,255,0.5);
+    color: var(--term-muted);
   }
   td{
     vertical-align: top;
