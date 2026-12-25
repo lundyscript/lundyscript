@@ -79,7 +79,9 @@ export default function Banner() {
           <span> - LUNDY 2026</span>
         </p>
         <p>
-          <span>GUEST SESSION // JEMBER, ID - </span>
+          <span>GUEST SESSION // </span>
+          <span className="text-term-accent">JEMBER, ID</span>
+          <span> - </span>
           <span className="text-term-accent">
             <BannerClock />
           </span>

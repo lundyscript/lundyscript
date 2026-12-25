@@ -291,12 +291,12 @@ export default function Terminal() {
                 </tr>
                 {COMMANDS.map((command) => (
                   <tr key={command.name}>
-                    <td>
+                    <td className="pr-4 whitespace-nowrap align-top">
                       <span className="text-term-accent">
                         <HyperText as={"span"} animateOnHover={false}>{command.name}</HyperText>
                       </span>
                     </td>
-                    <td>{command.description}</td>
+                    <td className="align-top">{command.description}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1020,7 +1020,7 @@ export default function Terminal() {
                   isError={line.isError}
                   durationMs={line.durationMs}
                 >
-                  <span>{line.text}</span>
+                  <span className={line.isError ? "text-term-error" : undefined}>{line.text}</span>
                 </Prompt>
               ) : (
                 line.text

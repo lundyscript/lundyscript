@@ -12,6 +12,7 @@
   --color-term-muted: var(--term-muted);
   --color-term-accent: var(--term-accent);
   --color-term-error: var(--term-error);
+  --color-term-success: var(--term-success);
   --color-term-logo: var(--term-logo);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -180,6 +181,7 @@ body::-webkit-scrollbar{
   --term-muted: #A3A3A3;
   --term-accent: #D4D4D4;
   --term-error: #E5484D;
+  --term-success: #3DD68C;
   --term-logo: #D4D4D4;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -221,6 +223,7 @@ body::-webkit-scrollbar{
   --term-muted: #737373;
   --term-accent: #404040;
   --term-error: #C62828;
+  --term-success: #2E9A5A;
   --term-logo: #404040;
 }
 

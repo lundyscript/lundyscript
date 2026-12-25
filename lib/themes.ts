@@ -12,6 +12,7 @@ export type Theme = {
     muted: string
     accent: string
     error: string
+    success: string
   }
 }
 
@@ -30,6 +31,7 @@ export const THEMES: Record<ThemeName, Theme> = {
       muted: "#A3A3A3",
       accent: "#D4D4D4",
       error: "#E5484D",
+      success: "#3DD68C",
     },
   },
   light: {
@@ -43,6 +45,7 @@ export const THEMES: Record<ThemeName, Theme> = {
       muted: "#737373",
       accent: "#404040",
       error: "#C62828",
+      success: "#2E9A5A",
     },
   },
 }

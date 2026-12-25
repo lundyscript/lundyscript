@@ -65,7 +65,7 @@ export default function Prompt({ timestamp, isError, durationMs, children }: Pro
       {hasStatus && (
         <span
           className={`ml-2 shrink-0 select-none text-[0.85em] ${
-            isError ? "text-term-error" : "text-term-muted"
+            isError ? "text-term-error" : "text-term-success"
           }`}
         >
           {isError ? "✗" : "✓"} {formatDuration(durationMs)}

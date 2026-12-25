@@ -10,11 +10,10 @@ const BOOT_STEPS = [
   "READY",
 ] as const
 
-const PROGRESS_MS = 1250
+const PROGRESS_MS = 2400
 const READY_HOLD_MS = 220
 const EXIT_MS = 660
-const BLOCK_WIDTH = 17
-const BLOCK_GAP = 1
+const BLOCK_COUNT = 16
 
 type BootScreenProps = {
   onComplete: () => void
@@ -23,41 +22,11 @@ type BootScreenProps = {
 export default function BootScreen({ onComplete }: BootScreenProps) {
   const [progress, setProgress] = useState(0)
   const [exiting, setExiting] = useState(false)
-  const [blockCount, setBlockCount] = useState(48)
   const onCompleteRef = useRef(onComplete)
-  const trackRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     onCompleteRef.current = onComplete
   }, [onComplete])
-
-  useEffect(() => {
-    const track = trackRef.current
-    if (!track) return
-
-    const updateBlockCount = () => {
-      const styles = window.getComputedStyle(track)
-      const borderWidth =
-        parseFloat(styles.borderLeftWidth) + parseFloat(styles.borderRightWidth)
-      const paddingWidth =
-        parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight)
-      const contentWidth =
-        track.getBoundingClientRect().width - borderWidth - paddingWidth
-      const count = Math.floor((contentWidth + BLOCK_GAP) / (BLOCK_WIDTH + BLOCK_GAP))
-      setBlockCount(Math.max(1, count))
-    }
-
-    updateBlockCount()
-
-    if (typeof ResizeObserver !== "undefined") {
-      const observer = new ResizeObserver(updateBlockCount)
-      observer.observe(track)
-      return () => observer.disconnect()
-    }
-
-    window.addEventListener("resize", updateBlockCount)
-    return () => window.removeEventListener("resize", updateBlockCount)
-  }, [])
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -101,7 +70,7 @@ export default function BootScreen({ onComplete }: BootScreenProps) {
     progress >= 100
       ? BOOT_STEPS[BOOT_STEPS.length - 1]
       : BOOT_STEPS[Math.min(BOOT_STEPS.length - 2, Math.floor(progress / 25))]
-  const filledBlocks = Math.ceil((progress / 100) * blockCount)
+  const filledBlocks = Math.ceil((progress / 100) * BLOCK_COUNT)
 
   return (
     <div
@@ -119,14 +88,15 @@ export default function BootScreen({ onComplete }: BootScreenProps) {
           </p>
 
           <div
-            ref={trackRef}
-            className="mt-5 h-[30px] w-full overflow-hidden rounded-none border border-term-muted p-[0.5px] bg-transparent"
+            className="mt-5 h-[38px] w-fit overflow-hidden rounded-none border border-term-muted p-[3px] bg-transparent"
           >
-            <div className="flex h-full gap-px">
-              {Array.from({ length: filledBlocks }, (_, index) => (
+            <div className="flex h-full gap-[3px]">
+              {Array.from({ length: BLOCK_COUNT }, (_, index) => (
                 <span
                   key={index}
-                  className="h-full w-[17px] shrink-0 rounded-none bg-term-accent"
+                  className={`h-full w-[17px] shrink-0 rounded-none ${
+                    index < filledBlocks ? "bg-term-accent" : "bg-transparent"
+                  }`}
                 />
               ))}
             </div>
