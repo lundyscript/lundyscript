@@ -1006,7 +1006,7 @@ export default function Terminal() {
     <>
       {showBootScreen && <BootScreen onComplete={handleBootComplete} />}
       <div
-        className={`relative bg-term-bg text-term-fg font-mono p-4 min-h-screen flex flex-col text-[10pt] tracking-tighter ${booted ? "is-booted" : ""}`}
+        className={`relative bg-term-bg text-term-fg font-mono p-4 min-h-dvh flex flex-col text-[10pt] tracking-tighter ${booted ? "is-booted" : ""}`}
         ref={terminalRef}
         onPointerDown={handleTerminalPointer}
         onClick={handleTerminalPointer}
