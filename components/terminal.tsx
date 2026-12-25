@@ -1039,7 +1039,7 @@ export default function Terminal() {
               <span
                 ref={cursorRef}
                 aria-hidden="true"
-                className="ml-0.5 inline-block h-4 w-2 align-middle -translate-y-[0.04em] bg-term-fg animate-blink"
+                className="ml-0.5 inline-block h-[1.1em] w-2 align-[-0.14em] bg-term-fg animate-blink"
               />
             </Prompt>
           )}

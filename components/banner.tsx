@@ -51,7 +51,7 @@ export default function Banner() {
       <pre
         aria-label="LUNDY"
         style={{ transform: "skewX(-10deg)" }}
-        className="font-mono text-term-logo text-[8px] leading-[9px] sm:text-[10px] sm:leading-[11px] lg:text-[14px] lg:leading-[15px] whitespace-pre select-none inline-block origin-bottom-left ml-0.5"
+        className="font-mono text-term-logo text-[10px] leading-[11px] sm:text-[12px] sm:leading-[13px] lg:text-[14px] lg:leading-[15px] whitespace-pre select-none inline-block origin-bottom-left ml-0.5 max-w-full"
       >
         {LOGO_LINES.map((line, row) => (
           <span key={row} aria-hidden="true" className="block">

@@ -13,7 +13,7 @@ const BOOT_STEPS = [
 const PROGRESS_MS = 1250
 const READY_HOLD_MS = 220
 const EXIT_MS = 660
-const BLOCK_WIDTH = 8
+const BLOCK_WIDTH = 17
 const BLOCK_GAP = 1
 
 type BootScreenProps = {
@@ -120,13 +120,13 @@ export default function BootScreen({ onComplete }: BootScreenProps) {
 
           <div
             ref={trackRef}
-            className="mt-5 h-[15px] w-full overflow-hidden rounded-none border border-term-muted p-[0.5px] bg-transparent"
+            className="mt-5 h-[30px] w-full overflow-hidden rounded-none border border-term-muted p-[0.5px] bg-transparent"
           >
             <div className="flex h-full gap-px">
               {Array.from({ length: filledBlocks }, (_, index) => (
                 <span
                   key={index}
-                  className="h-full w-[8px] shrink-0 rounded-none bg-term-accent"
+                  className="h-full w-[17px] shrink-0 rounded-none bg-term-accent"
                 />
               ))}
             </div>
