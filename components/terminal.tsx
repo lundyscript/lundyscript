@@ -1,19 +1,23 @@
 "use client"
 
 import type React from "react"
-import { ArrowDown, ArrowUp } from "lucide-react"
 import { useState, useEffect, useRef, type KeyboardEvent } from "react"
 import { HyperText } from "@/components/magicui/hyper-text"
 import Banner from "@/components/banner"
+import BootScreen from "@/components/boot-screen"
 import Prompt from "@/components/prompt"
 import {
   applyTheme,
   DEFAULT_THEME,
+  getStoredTheme,
+  getSystemTheme,
   getTheme,
   isThemeName,
   THEMES,
-  THEME_NAMES,
+  THEME_PREFERENCES,
   THEME_STORAGE_KEY,
+  type ThemeName,
+  type ThemePreference,
 } from "@/lib/themes"
 import Image from "next/image"
 
@@ -29,6 +33,21 @@ type CommandOutput = {
 function fakeDuration() {
   return Math.floor(80 + Math.random() * 2320)
 }
+
+const COMMANDS = [
+  { name: "about", description: "Basic information about lundy." },
+  { name: "clear", description: "Clear the terminal screen." },
+  { name: "contact", description: "Contact information for lundy." },
+  { name: "datetime", description: "The current date and time in the lundy's timezone." },
+  { name: "experience", description: "Information about lundy's experience." },
+  { name: "help", description: "Provides help information for lundyscript terminal commands." },
+  { name: "logo", description: "Show the lundyscript logo banner." },
+  { name: "performance", description: "Real time stats of lundy's typing skill and coding activity time session." },
+  { name: "projects", description: "List of selected projects lundy has done in the past." },
+  { name: "skills", description: "Tech stack that lundy's usually uses as a remote software developer." },
+  { name: "theme", description: "Change the terminal theme (dark, light, or system)." },
+  { name: "weather", description: "The current weather in the city where lundy lives." },
+] as const
 
 interface WeatherObject {
   base: string;
@@ -81,29 +100,15 @@ export default function Terminal() {
   const [commandHistory, setCommandHistory] = useState<string[]>([])
   const [historyIndex, setHistoryIndex] = useState(-1)
   const [isLoading, setIsLoading] = useState(false)
-  const [themeName, setThemeName] = useState<string>(() => {
-    if (typeof window === "undefined") return DEFAULT_THEME
-    try {
-      const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
-      return saved && isThemeName(saved) ? saved : DEFAULT_THEME
-    } catch {
-      return DEFAULT_THEME
-    }
-  })
+  const [booted, setBooted] = useState(false)
+  const [showBootScreen, setShowBootScreen] = useState(true)
+  const [themePreference, setThemePreference] = useState<ThemePreference>("system")
+  const [themeName, setThemeName] = useState<ThemeName>(DEFAULT_THEME)
+  const [themeReady, setThemeReady] = useState(false)
   const [output, setOutput] = useState<CommandOutput[]>([
     {
       id: 0,
       text: <Banner />,
-      isCommand: false,
-    },
-    {
-      id: 1,
-      text: "Welcome to lundyscript.site !",
-      isCommand: false,
-    },
-    {
-      id: 2,
-      text: 'Type "help" to see available commands.',
       isCommand: false,
     },
   ])
@@ -111,6 +116,7 @@ export default function Terminal() {
   const cursorRef = useRef<HTMLSpanElement>(null)
   const terminalRef = useRef<HTMLDivElement>(null)
   const outputEndRef = useRef<HTMLDivElement>(null)
+  const completionRef = useRef<{ matches: string[]; index: number } | null>(null)
 
   // Focus input when terminal is tapped/clicked (ignore interactive elements)
   const handleTerminalPointer = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -125,22 +131,64 @@ export default function Terminal() {
   }, [output]);
 
 
-  // Focus input on initial render
+  // Focus input once the boot screen has finished
   useEffect(() => {
-    if (inputRef.current) {
-      inputRef.current.focus()
-    }
+    if (!booted) return
+    inputRef.current?.focus()
+  }, [booted])
+
+  // Resolve the initial theme after hydration so the server markup stays stable.
+  // The inline script in layout.tsx has already painted the right colors.
+  useEffect(() => {
+    const stored = getStoredTheme()
+    setThemePreference(stored ?? "system")
+    setThemeName(stored ?? getSystemTheme())
+    setThemeReady(true)
   }, [])
 
-  // Apply and persist theme
+  // Apply theme colors without overriding the stored preference
   useEffect(() => {
+    if (!themeReady) return
     applyTheme(themeName)
+  }, [themeReady, themeName])
+
+  // Follow the system preference until the user picks a theme manually
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: light)")
+    const onChange = (event: MediaQueryListEvent) => {
+      if (getStoredTheme()) return
+      setThemePreference("system")
+      setThemeName(event.matches ? "light" : "dark")
+    }
+    if (media.addEventListener) {
+      media.addEventListener("change", onChange)
+      return () => media.removeEventListener("change", onChange)
+    }
+    media.addListener(onChange)
+    return () => media.removeListener(onChange)
+  }, [])
+
+  const setManualTheme = (name: ThemeName) => {
+    setThemePreference(name)
+    setThemeName(name)
     try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, themeName)
+      window.localStorage.setItem(THEME_STORAGE_KEY, name)
     } catch {
       // Ignore storage errors
     }
-  }, [themeName])
+  }
+
+  const resetTheme = (): ThemeName => {
+    try {
+      window.localStorage.removeItem(THEME_STORAGE_KEY)
+    } catch {
+      // Ignore storage errors
+    }
+    const systemTheme = getSystemTheme()
+    setThemePreference("system")
+    setThemeName(systemTheme)
+    return systemTheme
+  }
 
 
   // Weather API
@@ -165,9 +213,14 @@ export default function Terminal() {
       try {
         const response = await fetch('/api/monkeytype');
         const result = await response.json();
+        if (!response.ok || result?.error) {
+          setMonkeyTypeData({ error: result?.error || `HTTP ${response.status}`, details: result?.details });
+          return;
+        }
         setMonkeyTypeData(result);
       } catch (error) {
         console.error("Error fetching Monkeytype data:", error);
+        setMonkeyTypeData({ error: "Failed to fetch Monkeytype data" });
       }
     }
     getMonkeyTypeData();
@@ -194,6 +247,7 @@ export default function Terminal() {
     getWakaTimeData();
   }, []);
   const handleCommand = (cmd: string) => {
+    completionRef.current = null
     setCommandHistory((prev) => [...prev, cmd])
     setHistoryIndex(-1)
 
@@ -202,7 +256,7 @@ export default function Terminal() {
     const mainCommand = commandParts[0]
 
     if (mainCommand === "clear") {
-      setOutput((prev) => prev.slice(0, 3))
+      setOutput((prev) => prev.slice(0, 1))
       return
     }
 
@@ -231,61 +285,23 @@ export default function Terminal() {
         response = (
           <div className="mt-1">
             <table>
-            <tbody>
-              <tr>
-                <td colSpan={2}>Available commands:</td>
-              </tr>
-              <tr>
-                <td><span className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>about</HyperText></span></td>
-                <td>Basic information about lundy.</td>
-              </tr>
-              <tr>
-                <td><span className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>clear</HyperText></span></td>
-                <td>Clear the terminal screen.</td>
-              </tr>
-              <tr>
-                <td><span className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>contact</HyperText></span></td>
-                <td>Contact information for lundy.</td>
-              </tr>
-              <tr>
-                <td><span className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>datetime</HyperText></span></td>
-                <td>The current date and time in the lundy&apos;s timezone.</td>
-              </tr>
-              <tr>
-                <td><span className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>experience</HyperText></span>&nbsp;&nbsp;&nbsp;</td>
-                <td>Information about lundy&apos;s experience.</td>
-              </tr>
-              <tr>
-                <td><span className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>help</HyperText></span></td>
-                <td>Provides help information for lundyscript terminal commands.</td>
-              </tr>
-              <tr>
-                <td><span className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>logo</HyperText></span></td>
-                <td>Show the lundyscript logo banner.</td>
-              </tr>
-              <tr>
-                <td><span className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>performance</HyperText></span></td>
-                <td>Real time stats of lundy's typing skill and coding activity time session.</td>  
-              </tr>
-              <tr>
-                <td><span className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>projects</HyperText></span></td>
-                <td>List of selected projects lundy has done in the past.</td>
-              </tr>
-              <tr>
-                <td><span className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>skills</HyperText></span></td>
-                <td>Tech stack that lundy&apos;s usually uses as a remote software developer.</td>
-              </tr>
-              <tr>
-                <td><span className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>theme</HyperText></span></td>
-                <td>Change the terminal theme (colors and prompt).</td>
-              </tr>
-              <tr>
-                <td><span className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>weather</HyperText></span></td>
-                <td>The current weather in the city where lundy lives.</td>
-              </tr>
-            </tbody>
-          </table>
-          <br />
+              <tbody>
+                <tr>
+                  <td colSpan={2}>Available commands:</td>
+                </tr>
+                {COMMANDS.map((command) => (
+                  <tr key={command.name}>
+                    <td>
+                      <span className="text-term-accent">
+                        <HyperText as={"span"} animateOnHover={false}>{command.name}</HyperText>
+                      </span>
+                    </td>
+                    <td>{command.description}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <br />
           </div>
         )
         break
@@ -397,16 +413,7 @@ export default function Terminal() {
         if (!monkeyOk && !wakaOk) {
           response = (
             <div>
-              <p className="text-term-error">Error loading performance data.</p>
-              {wakaTimeData?.error && (
-                <p className="text-term-error">
-                  WakaTime: {String(wakaTimeData.error)}
-                  {wakaTimeData.details ? ` (${JSON.stringify(wakaTimeData.details)})` : ""}
-                </p>
-              )}
-              {monkeyTypeData?.error && (
-                <p className="text-term-error">Monkeytype: {String(monkeyTypeData.error)}</p>
-              )}
+              <p className="text-term-muted">Performance data is temporarily unavailable.</p>
               <br />
             </div>
           );
@@ -494,8 +501,8 @@ export default function Terminal() {
           } else {
             monkeySection = (
               <tr>
-                <td colSpan={2} className="text-term-error">
-                  Monkeytype data unavailable.
+                <td colSpan={2} className="text-term-muted">
+                  Monkeytype stats are temporarily unavailable.
                 </td>
               </tr>
             );
@@ -532,7 +539,7 @@ export default function Terminal() {
               wakaTimeData.result.human_readable_daily_average ?? "hidden by WakaTime privacy settings";
 
             wakaSection = (
-              <>perfor
+              <>
                 <tr>
                   <td colSpan={2}>
                     The total time i spent on coding activity session time with{" "}
@@ -649,10 +656,8 @@ export default function Terminal() {
           } else {
             wakaSection = (
               <tr>
-                <td colSpan={2} className="text-term-error">
-                  WakaTime data unavailable
-                  {wakaTimeData?.error ? `: ${String(wakaTimeData.error)}` : "."}
-                  {wakaTimeData?.details ? ` (${JSON.stringify(wakaTimeData.details)})` : ""}
+                <td colSpan={2} className="text-term-muted">
+                  WakaTime stats are temporarily unavailable.
                 </td>
               </tr>
             );
@@ -690,7 +695,7 @@ export default function Terminal() {
                 <br />
               </li>
               <li>
-                <a href="https://github.com/lundyscript/lundyscript.git" target="_blank" rel="noopener noreferrer" className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>LUNDYSCRIPT v4.0</HyperText><span className="text-term-muted"> | </span><span className="text-term-muted hover:text-term-accent hover:underline hover:underline-offset-4">lundyscript.site<svg className="inline ml-1" data-testid="geist-icon" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16"><path d="M11.5 9.75V11.25C11.5 11.3881 11.3881 11.5 11.25 11.5H4.75C4.61193 11.5 4.5 11.3881 4.5 11.25L4.5 4.75C4.5 4.61193 4.61193 4.5 4.75 4.5H6.25H7V3H6.25H4.75C3.7835 3 3 3.7835 3 4.75V11.25C3 12.2165 3.7835 13 4.75 13H11.25C12.2165 13 13 12.2165 13 11.25V9.75V9H11.5V9.75ZM8.5 3H9.25H12.2495C12.6637 3 12.9995 3.33579 12.9995 3.75V6.75V7.5H11.4995V6.75V5.56066L8.53033 8.52978L8 9.06011L6.93934 7.99945L7.46967 7.46912L10.4388 4.5H9.25H8.5V3Z" fill="currentColor"></path></svg></span></a>
+                <a href="https://github.com/lundyscript/lundyscript.git" target="_blank" rel="noopener noreferrer" className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>LUNDYSCRIPT v5.0</HyperText><span className="text-term-muted"> | </span><span className="text-term-muted hover:text-term-accent hover:underline hover:underline-offset-4">lundyscript.site<svg className="inline ml-1" data-testid="geist-icon" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16"><path d="M11.5 9.75V11.25C11.5 11.3881 11.3881 11.5 11.25 11.5H4.75C4.61193 11.5 4.5 11.3881 4.5 11.25L4.5 4.75C4.5 4.61193 4.61193 4.5 4.75 4.5H6.25H7V3H6.25H4.75C3.7835 3 3 3.7835 3 4.75V11.25C3 12.2165 3.7835 13 4.75 13H11.25C12.2165 13 13 12.2165 13 11.25V9.75V9H11.5V9.75ZM8.5 3H9.25H12.2495C12.6637 3 12.9995 3.33579 12.9995 3.75V6.75V7.5H11.4995V6.75V5.56066L8.53033 8.52978L8 9.06011L6.93934 7.99945L7.46967 7.46912L10.4388 4.5H9.25H8.5V3Z" fill="currentColor"></path></svg></span></a>
                 <p>My personal portfolio.</p>
                 <dl>2025 | Build with NextJS and TailwindCSS</dl>
                 <br />
@@ -799,56 +804,93 @@ export default function Terminal() {
                 <tr>
                   <td colSpan={2}>{heading}</td>
                 </tr>
-                {THEME_NAMES.map((name) => {
-                  const t = THEMES[name]
+                {THEME_PREFERENCES.map((name) => {
+                  const t = isThemeName(name) ? THEMES[name] : null
                   return (
                     <tr key={name}>
                       <td>
-                        <span style={{ color: t.colors.accent }}>{t.name}</span>
-                        {name === current.name ? " (current)" : ""}
+                        <span style={t ? { color: t.colors.accent } : undefined}>{name}</span>
+                        {name === themePreference ? " (current)" : ""}
                       </td>
-                      <td>{t.description}</td>
+                      <td>
+                        {name === "system"
+                          ? `Follow the system color scheme (currently ${current.label}).`
+                          : t?.description}
+                      </td>
                     </tr>
                   )
                 })}
               </tbody>
             </table>
             <p className="mt-2 text-term-muted">
-              Usage: theme &lt;name&gt; | theme set &lt;name&gt; | theme list | theme reset
+              Usage: theme &lt;name&gt; | theme set &lt;name&gt; | theme toggle | theme list | theme reset
             </p>
             <br />
           </div>
         )
 
-        if (!sub) {
-          response = themeTable(`Current theme: ${current.name} (${current.label}). Available themes:`)
-        } else if (sub === "list") {
-          response = themeTable("Available themes:")
-        } else if (sub === "reset") {
-          setThemeName(DEFAULT_THEME)
+        if (!sub || sub === "list") {
+          response = themeTable(
+            !sub
+              ? themePreference === "system"
+                ? `Current theme: system (${current.label}). Available themes:`
+                : `Current theme: ${current.name} (${current.label}). Available themes:`
+              : "Available themes:",
+          )
+        } else if (sub === "reset" || sub === "system" || sub === "default") {
+          const next = resetTheme()
           response = (
             <div>
               <p>
-                Theme reset to <span className="text-term-accent">{DEFAULT_THEME}</span>.
+                {sub === "reset" ? "Theme reset to system" : "Theme set to system"}:{" "}
+                <span className="text-term-accent">{getTheme(next).label}</span>.
+              </p>
+              <br />
+            </div>
+          )
+        } else if (sub === "toggle") {
+          const next: ThemeName = current.name === "dark" ? "light" : "dark"
+          setManualTheme(next)
+          const t = THEMES[next]
+          response = (
+            <div>
+              <p>
+                Theme changed to{" "}
+                <span className="font-bold" style={{ color: t.colors.accent }}>
+                  {t.label}
+                </span>
+                . {t.description}
               </p>
               <br />
             </div>
           )
         } else {
           const rawTarget = sub === "set" ? args[1] : sub
-          const target = rawTarget === "default" ? DEFAULT_THEME : rawTarget
-          if (sub === "set" && !target) {
+          if (sub === "set" && !rawTarget) {
             isError = true
             response = (
               <div>
                 <p className="text-term-error">Usage: theme set &lt;name&gt;</p>
-                <p className="text-term-muted">Available themes: {THEME_NAMES.join(", ")}</p>
+                <p className="text-term-muted">
+                  Available themes: {THEME_PREFERENCES.join(", ")}
+                </p>
                 <br />
               </div>
             )
-          } else if (target && isThemeName(target)) {
-            setThemeName(target)
-            const t = THEMES[target]
+          } else if (rawTarget === "default" || rawTarget === "system") {
+            const next = resetTheme()
+            response = (
+              <div>
+                <p>
+                  Theme set to system:{" "}
+                  <span className="text-term-accent">{getTheme(next).label}</span>.
+                </p>
+                <br />
+              </div>
+            )
+          } else if (rawTarget && isThemeName(rawTarget)) {
+            setManualTheme(rawTarget)
+            const t = THEMES[rawTarget]
             response = (
               <div>
                 <p>
@@ -865,8 +907,10 @@ export default function Terminal() {
             isError = true
             response = (
               <div>
-                <p className="text-term-error">Unknown theme &quot;{target ?? sub}&quot;.</p>
-                <p className="text-term-muted">Available themes: {THEME_NAMES.join(", ")}</p>
+                <p className="text-term-error">Unknown theme &quot;{rawTarget ?? sub}&quot;.</p>
+                <p className="text-term-muted">
+                  Available themes: {THEME_PREFERENCES.join(", ")}
+                </p>
                 <p className="text-term-muted">Type &quot;theme list&quot; for details.</p>
                 <br />
               </div>
@@ -901,14 +945,36 @@ export default function Terminal() {
     }, 1200)
   }
 
+  const runCommand = (cmd: string) => {
+    setInput("")
+    handleCommand(cmd)
+    inputRef.current?.focus()
+  }
+
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       if (input.trim()) {
         handleCommand(input)
         setInput("")
       }
+    } else if (e.key === "Tab") {
+      e.preventDefault()
+      const existing = completionRef.current
+      if (existing && input === existing.matches[existing.index]) {
+        const nextIndex = (existing.index + 1) % existing.matches.length
+        existing.index = nextIndex
+        setInput(existing.matches[nextIndex])
+        return
+      }
+      const query = input.trim().toLowerCase()
+      if (query.includes(" ")) return
+      const matches = COMMANDS.map((command) => command.name).filter((name) => name.startsWith(query))
+      if (matches.length === 0) return
+      completionRef.current = { matches, index: 0 }
+      setInput(matches[0])
     } else if (e.key === "ArrowUp") {
       e.preventDefault()
+      completionRef.current = null
       if (commandHistory.length > 0) {
         const newIndex = historyIndex < commandHistory.length - 1 ? historyIndex + 1 : historyIndex
         setHistoryIndex(newIndex)
@@ -916,6 +982,7 @@ export default function Terminal() {
       }
     } else if (e.key === "ArrowDown") {
       e.preventDefault()
+      completionRef.current = null
       if (historyIndex > 0) {
         const newIndex = historyIndex - 1
         setHistoryIndex(newIndex)
@@ -927,68 +994,98 @@ export default function Terminal() {
     }
   }
 
-  return (
-    <div
-      className="relative bg-term-bg text-term-fg font-mono p-4 min-h-screen flex flex-col text-[10pt] tracking-tighter"
-      ref={terminalRef}
-      onPointerDown={handleTerminalPointer}
-      onClick={handleTerminalPointer}
-    >
-      <div className="flex-1 overflow-auto whitespace-pre-wrap w-full sm:max-w-2xl md:max-w-2xl lg:max-w-2xl xl: max-w-2xl">
-        {output.map((line, i) => (
-          <div key={i} className={line.isCommand ? "text-term-fg" : "text-term-muted"}>
-            {line.isCommand ? (
-              <Prompt
-                timestamp={line.timestamp}
-                isError={line.isError}
-                durationMs={line.durationMs}
-              >
-                <span>{line.text}</span>
-              </Prompt>
-            ) : (
-              line.text
-            )}
-          </div>
-        ))}
-        {isLoading && (
-          <div className="flex items-center mt-1">
-            <BrailleSpinner />
-            <span className="ml-2 text-term-accent">Thinking</span>
-          </div>
-        )}
-        {!isLoading && (
-          <Prompt>
-            <div className="flex items-center">
-              <span>{input}</span>
-              <span ref={cursorRef} className="h-4 w-2 bg-term-fg animate-blink"></span>
-            </div>
-          </Prompt>
-        )}
-      </div>
-      <input
-        ref={inputRef}
-        type="text"
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        onKeyDown={handleKeyDown}
-        className="absolute bottom-4 left-4 h-px w-px opacity-0 text-base"
-        aria-label="Terminal input"
-        autoFocus
-        autoCapitalize="none"
-        autoCorrect="off"
-        autoComplete="off"
-        spellCheck={false}
-      />
-      <div ref={outputEndRef} />
-      <div className="flex justify-end mt-2 text-xs text-term-muted/70">
-        <div className="flex items-center mr-4">
-          <ArrowUp className="w-3 h-3 mr-1" /> Previous command
-        </div>
-        <div className="flex items-center">
-          <ArrowDown className="w-3 h-3 mr-1" /> Next command
-        </div>
-      </div>
+  const handleBootComplete = () => {
+    setShowBootScreen(false)
+    setBooted(true)
+  }
 
-    </div>
+  const currentTheme = getTheme(themeName)
+  const themeLabel = themePreference === "system" ? "System" : currentTheme.label
+
+  return (
+    <>
+      {showBootScreen && <BootScreen onComplete={handleBootComplete} />}
+      <div
+        className={`relative bg-term-bg text-term-fg font-mono p-4 min-h-screen flex flex-col text-[10pt] tracking-tighter ${booted ? "is-booted" : ""}`}
+        ref={terminalRef}
+        onPointerDown={handleTerminalPointer}
+        onClick={handleTerminalPointer}
+      >
+        <div className="flex-1 overflow-auto whitespace-pre-wrap w-full sm:max-w-2xl md:max-w-2xl lg:max-w-2xl xl:max-w-2xl">
+          {output.map((line, i) => (
+            <div key={i} className={line.isCommand ? "text-term-fg" : "text-term-muted"}>
+              {line.isCommand ? (
+                <Prompt
+                  timestamp={line.timestamp}
+                  isError={line.isError}
+                  durationMs={line.durationMs}
+                >
+                  <span>{line.text}</span>
+                </Prompt>
+              ) : (
+                line.text
+              )}
+            </div>
+          ))}
+          {isLoading && (
+            <div className="flex items-center mt-1">
+              <BrailleSpinner />
+              <span className="ml-2 text-term-accent">Thinking</span>
+            </div>
+          )}
+          {!isLoading && (
+            <Prompt>
+              <span>{input}</span>
+              <span
+                ref={cursorRef}
+                aria-hidden="true"
+                className="ml-0.5 inline-block h-4 w-2 align-middle -translate-y-[0.04em] bg-term-fg animate-blink"
+              />
+            </Prompt>
+          )}
+        </div>
+        <input
+          ref={inputRef}
+          type="text"
+          value={input}
+          onChange={(e) => {
+            completionRef.current = null
+            setInput(e.target.value)
+          }}
+          onKeyDown={handleKeyDown}
+          className="absolute bottom-4 left-4 h-px w-px opacity-0 text-base"
+          aria-label="Terminal input"
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <div ref={outputEndRef} />
+        <footer className="mt-3 w-full sm:max-w-2xl border-t border-term-muted/30 pt-2 text-[10px] sm:text-xs text-term-muted select-none shrink-0">
+          <div className="grid grid-cols-2 sm:grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2">
+            <button
+              type="button"
+              onClick={() => runCommand("help")}
+              className="justify-self-start rounded-none border border-term-muted/50 px-2 py-1 leading-none uppercase transition-colors hover:border-term-accent hover:text-term-accent focus-visible:border-term-accent cursor-pointer"
+            >
+              HELP
+            </button>
+            <div className="hidden sm:block text-center uppercase tracking-wide text-term-muted/70">
+              ↑↓ history · TAB complete · ENTER run
+            </div>
+            <button
+              type="button"
+              onClick={() => runCommand("theme list")}
+              className="justify-self-end rounded-none border border-term-muted/50 px-2 py-1 leading-none uppercase transition-colors hover:border-term-accent hover:text-term-accent focus-visible:border-term-accent cursor-pointer"
+            >
+              THEME: {themeLabel.toUpperCase()}
+            </button>
+            <div className="col-span-2 sm:hidden text-center uppercase tracking-wide text-term-muted/70">
+              ↑↓ history · TAB complete · ENTER run
+            </div>
+          </div>
+        </footer>
+      </div>
+    </>
   )
 }

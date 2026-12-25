@@ -1,42 +1,17 @@
 import type { Metadata } from "next";
-import { Fira_Code } from "next/font/google";
 import localFont from "next/font/local";
-import { DEFAULT_THEME, THEME_STORAGE_KEY, THEME_VARS } from "@/lib/themes";
+import { DEFAULT_THEME, THEME_NAMES, THEME_STORAGE_KEY } from "@/lib/themes";
 import "./globals.css";
 
-const firaCode = Fira_Code({
-  subsets: ["latin"],
-  variable: "--font-fira-code",
-});
-
-const mesloNf = localFont({
-  src: [
-    {
-      path: "./fonts/meslo-lgs-nf-regular.woff2",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "./fonts/meslo-lgs-nf-italic.woff2",
-      weight: "400",
-      style: "italic",
-    },
-    {
-      path: "./fonts/meslo-lgs-nf-bold.woff2",
-      weight: "700",
-      style: "normal",
-    },
-    {
-      path: "./fonts/meslo-lgs-nf-bold-italic.woff2",
-      weight: "700",
-      style: "italic",
-    },
-  ],
-  variable: "--font-meslo-nf",
+const nbArchitekt = localFont({
+  src: "./fonts/nb-architekt-regular.woff2",
+  weight: "400",
+  style: "normal",
+  variable: "--font-nb-architekt",
   display: "swap",
 });
 
-const themeInitScript = `(function(){try{var themes=${JSON.stringify(THEME_VARS)};var name=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)})||${JSON.stringify(DEFAULT_THEME)};var vars=themes[name];if(!vars){name=${JSON.stringify(DEFAULT_THEME)};vars=themes[name];}var root=document.documentElement;root.dataset.theme=name;for(var key in vars){root.style.setProperty(key,vars[key]);}}catch(e){}})();`;
+const themeInitScript = `(function(){var themes=${JSON.stringify(THEME_NAMES)};var name;try{name=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});}catch(e){}if(!name||themes.indexOf(name)===-1){name=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":${JSON.stringify(DEFAULT_THEME)};}var root=document.documentElement;root.dataset.theme=name;root.style.colorScheme=name==="light"?"light":"dark";})();`;
 
 export const metadata: Metadata = {
   title: "lundyscript",
@@ -56,7 +31,7 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" type="image/<generated>" sizes="<generated>" />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className={`${firaCode.variable} ${mesloNf.variable}`}>
+      <body className={nbArchitekt.variable}>
         {children}
       </body>
     </html>

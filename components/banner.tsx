@@ -3,13 +3,18 @@
 import { useEffect, useState } from "react"
 
 const LOGO_LINES = [
-  "██╗      ██╗   ██╗ ███╗   ██╗ ██████╗  ██╗   ██╗",
-  "██║      ██║   ██║ ████╗  ██║ ██╔══██╗ ╚██╗ ██╔╝",
-  "██║      ██║   ██║ ██╔██╗ ██║ ██║  ██║  ╚████╔╝ ",
-  "██║      ██║   ██║ ██║╚██╗██║ ██║  ██║   ╚██╔╝  ",
-  "███████╗ ╚██████╔╝ ██║ ╚████║ ██████╔╝    ██║   ",
-  "╚══════╝  ╚═════╝  ╚═╝  ╚═══╝ ╚═════╝     ╚═╝   ",
+  "000      000  000  000   000  000000    000     000",
+  "000      000  000  0000  000  000 000   000     000",
+  "000      000  000  00000 000  000  000   000   000 ",
+  "000      000  000  000 00000  000  000    000 000  ",
+  "000      000  000  000  0000  000  000     00000   ",
+  "0000000  00000000  000   000  000 000       000    ",
+  "0000000  00000000  000   000  000000        000    ",
 ]
+
+const LOGO_PAINT_STEP_MS = 5
+const LOGO_PAINT_ROW_MS = 10
+const LOGO_PAINT_JITTER_MS = 2
 
 function BannerClock() {
   const [date, setDate] = useState<Date | null>(null)
@@ -45,25 +50,36 @@ export default function Banner() {
     <div className="mb-1">
       <pre
         aria-label="LUNDY"
-        className="font-mono text-term-logo text-[6px] leading-[7px] sm:text-[9px] sm:leading-[10px] lg:text-[12px] lg:leading-[13px] whitespace-pre select-none overflow-hidden"
+        style={{ transform: "skewX(-10deg)" }}
+        className="font-mono text-term-logo text-[8px] leading-[9px] sm:text-[10px] sm:leading-[11px] lg:text-[14px] lg:leading-[15px] whitespace-pre select-none inline-block origin-bottom-left ml-0.5"
       >
-        {LOGO_LINES.join("\n")}
+        {LOGO_LINES.map((line, row) => (
+          <span key={row} aria-hidden="true" className="block">
+            {line.split("").map((char, col) => {
+              const diagonal = col + row * 2
+              const jitter = (row * 17 + col * 13) % 48
+              return (
+                <span
+                  key={col}
+                  className="logo-char"
+                  style={{
+                    animationDelay: `${diagonal * LOGO_PAINT_STEP_MS + jitter * LOGO_PAINT_JITTER_MS + row * LOGO_PAINT_ROW_MS}ms`,
+                  }}
+                >
+                  {char}
+                </span>
+              )
+            })}
+          </span>
+        ))}
       </pre>
       <div className="mt-2 text-term-muted">
         <p>
-          <span className="text-term-accent">guest</span>
-          <span className="mx-2">|</span>
-          <span>
-            <span aria-hidden="true" className="mr-1">
-              {"\uf015"}
-            </span>
-            ~/src
-          </span>
-          <span className="mx-2">|</span>
-          <span>main</span>
+          <span className="text-term-accent">LS_TERMINAL v5.0.0</span>
+          <span> - LUNDY 2026</span>
         </p>
         <p>
-          <span>Jember, Indonesia — </span>
+          <span>GUEST SESSION // JEMBER, ID - </span>
           <span className="text-term-accent">
             <BannerClock />
           </span>

@@ -6,29 +6,13 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-mono: var(--font-meslo-nf), var(--font-fira-code), ui-monospace, monospace;
+  --font-mono: var(--font-nb-architekt), ui-monospace, monospace;
   --color-term-bg: var(--term-bg);
   --color-term-fg: var(--term-fg);
   --color-term-muted: var(--term-muted);
   --color-term-accent: var(--term-accent);
   --color-term-error: var(--term-error);
   --color-term-logo: var(--term-logo);
-  --color-term-prompt-fg: var(--term-prompt-fg);
-  --color-term-prompt-error: var(--term-prompt-error);
-  --color-term-status-success-bg: var(--term-status-success-bg);
-  --color-term-status-success-fg: var(--term-status-success-fg);
-  --color-term-status-error-bg: var(--term-status-error-bg);
-  --color-term-status-error-fg: var(--term-status-error-fg);
-  --color-term-seg-os-bg: var(--term-seg-os-bg);
-  --color-term-seg-os-fg: var(--term-seg-os-fg);
-  --color-term-seg-user-bg: var(--term-seg-user-bg);
-  --color-term-seg-user-fg: var(--term-seg-user-fg);
-  --color-term-seg-dir-bg: var(--term-seg-dir-bg);
-  --color-term-seg-dir-fg: var(--term-seg-dir-fg);
-  --color-term-seg-git-bg: var(--term-seg-git-bg);
-  --color-term-seg-git-fg: var(--term-seg-git-fg);
-  --color-term-seg-time-bg: var(--term-seg-time-bg);
-  --color-term-seg-time-fg: var(--term-seg-time-fg);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -76,32 +60,127 @@ body::-webkit-scrollbar{
   animation: blink 1s step-end infinite;
 }
 
+.boot-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--term-bg);
+}
+
+.boot-panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: var(--term-bg);
+  transition: transform 660ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.boot-screen[data-exiting="true"] {
+  background: transparent;
+}
+
+.boot-panel-left {
+  left: 0;
+}
+
+.boot-panel-right {
+  right: 0;
+}
+
+.boot-panel::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: transparent;
+  pointer-events: none;
+}
+
+.boot-panel-left::after {
+  right: 0;
+}
+
+.boot-panel-right::after {
+  left: 0;
+}
+
+.boot-screen[data-exiting="true"] .boot-panel-left {
+  transform: translateX(-100%);
+}
+
+.boot-screen[data-exiting="true"] .boot-panel-right {
+  transform: translateX(100%);
+}
+
+.boot-screen[data-exiting="true"] .boot-panel-left::after,
+.boot-screen[data-exiting="true"] .boot-panel-right::after {
+  background: var(--term-accent);
+}
+
+.boot-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  transition: opacity 180ms ease-out;
+}
+
+.boot-screen[data-exiting="true"] .boot-content {
+  opacity: 0;
+}
+
+@keyframes logo-paint {
+  from {
+    color: var(--term-muted);
+    opacity: 0.18;
+  }
+  to {
+    color: var(--term-logo);
+    opacity: 1;
+  }
+}
+
+.logo-char {
+  color: var(--term-muted);
+  opacity: 0.18;
+  animation: logo-paint 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-play-state: paused;
+}
+
+.is-booted .logo-char {
+  animation-play-state: running;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-panel,
+  .boot-content {
+    transition: none;
+  }
+
+  .logo-char {
+    animation: none;
+    color: var(--term-logo);
+    opacity: 1;
+  }
+}
+
 :root {
-  /* Default terminal theme (gray, kept in sync with lib/themes.ts) */
+  /* Default terminal theme (dark, kept in sync with lib/themes.ts) */
+  color-scheme: dark;
+  --radius: 0.625rem;
   --term-bg: #111111;
   --term-fg: #E5E5E5;
   --term-muted: #A3A3A3;
   --term-accent: #D4D4D4;
   --term-error: #E5484D;
   --term-logo: #D4D4D4;
-  --term-prompt-fg: #FAFAFA;
-  --term-prompt-error: #E5484D;
-  --term-status-success-bg: #737373;
-  --term-status-success-fg: #FAFAFA;
-  --term-status-error-bg: #737373;
-  --term-status-error-fg: #FAFAFA;
-  --term-seg-os-bg: #F5F5F5;
-  --term-seg-os-fg: #111111;
-  --term-seg-user-bg: #D4D4D4;
-  --term-seg-user-fg: #111111;
-  --term-seg-dir-bg: #A3A3A3;
-  --term-seg-dir-fg: #111111;
-  --term-seg-git-bg: #737373;
-  --term-seg-git-fg: #FAFAFA;
-  --term-seg-time-bg: #4A4A4A;
-  --term-seg-time-fg: #E5E5E5;
-
-  --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -133,6 +212,16 @@ body::-webkit-scrollbar{
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --term-bg: #FAFAFA;
+  --term-fg: #171717;
+  --term-muted: #737373;
+  --term-accent: #404040;
+  --term-error: #C62828;
+  --term-logo: #404040;
 }
 
 .dark {
@@ -177,6 +266,12 @@ body::-webkit-scrollbar{
   html, body {
     background: var(--term-bg);
     color: var(--term-fg);
+  }
+  a:focus-visible,
+  button:focus-visible {
+    outline: 1px solid var(--term-accent);
+    outline-offset: 2px;
+    border-radius: 0;
   }
   dl{
     font-style: italic;
