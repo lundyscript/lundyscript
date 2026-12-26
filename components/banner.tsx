@@ -16,7 +16,7 @@ const LOGO_PAINT_STEP_MS = 5
 const LOGO_PAINT_ROW_MS = 10
 const LOGO_PAINT_JITTER_MS = 2
 
-function BannerClock() {
+function BannerClock({ short = false }: { short?: boolean }) {
   const [date, setDate] = useState<Date | null>(null)
 
   useEffect(() => {
@@ -30,6 +30,23 @@ function BannerClock() {
   }, [])
 
   if (!date) return <>...</>
+
+  if (short) {
+    return (
+      <>
+        {date.toLocaleString("id-ID", {
+          timeZone: "Asia/Jakarta",
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false,
+        })}
+      </>
+    )
+  }
 
   return (
     <>
@@ -78,7 +95,13 @@ export default function Banner() {
           <span className="text-term-accent">LS_TERMINAL v5.0.0</span>
           <span> - LUNDY 2026</span>
         </p>
-        <p>
+        <p className="sm:hidden">
+          <span>GUEST SESSION // </span>
+          <span className="text-term-accent">
+            <BannerClock short />
+          </span>
+        </p>
+        <p className="hidden sm:block">
           <span>GUEST SESSION // </span>
           <span className="text-term-accent">JEMBER, ID</span>
           <span> - </span>
