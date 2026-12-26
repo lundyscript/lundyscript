@@ -277,7 +277,6 @@ body::-webkit-scrollbar{
     border-radius: 0;
   }
   dl{
-    font-style: italic;
     color: var(--term-muted);
   }
   td{
