@@ -104,7 +104,7 @@ export default function BootScreen({ onComplete }: BootScreenProps) {
 
           <p className="mt-8 whitespace-nowrap text-[10px] text-term-muted sm:text-xs">
             <span className="text-term-accent">LS_TERMINAL v5.0.0</span>
-            <span> - LUNDY 2026</span>
+            <span> - LUNDY {new Date().getFullYear()}</span>
           </p>
         </div>
       </div>

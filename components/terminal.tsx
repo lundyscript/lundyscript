@@ -376,17 +376,17 @@ export default function Terminal() {
             <span className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>EDUCATION</HyperText></span> :<br />
             <ul>
               <li>
-                Digital Talent Scholarship | Data Analytics
+                <span className="text-term-fg">Digital Talent Scholarship | Data Analytics</span>
                 <dl>Microsoft Indonesia dan Kementerian Komunikasi dan Informatika Republik Indonesia | 2019</dl>
                 <br />
               </li>
               <li>
-                Sertifikasi Kompetensi Bidang Informatika | Junior Programmer
+                <span className="text-term-fg">Sertifikasi Kompetensi Bidang Informatika | Junior Programmer</span>
                 <dl>Lembaga Sertifikasi Profesi Teknologi Informasi dan Telekomunikasi Indonesia | 2017 - 2018</dl>
                 <br />
               </li>
               <li>
-                Sarjana Ilmu Komputer | Teknik Informatika
+                <span className="text-term-fg">Sarjana Ilmu Komputer | Teknik Informatika</span>
                 <dl>Universitas Muhammadiyah Jember | 2012 - 2017</dl>
               </li>
             </ul>
@@ -394,12 +394,12 @@ export default function Terminal() {
             <span className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>WORK</HyperText></span> :<br />
             <ul>
               <li>
-                Pengelola Pangkalan Data Pendidikan Tinggi (PDDikti)
+                <span className="text-term-fg">Pengelola Pangkalan Data Pendidikan Tinggi (PDDikti)</span>
                 <dl>Universitas Muhammadiyah Jember | 2020 - Now</dl>
                 <br />
               </li>
               <li>
-                Remote Software Developer
+                <span className="text-term-fg">Remote Software Developer</span>
                 <dl>Jember | 2017 - Now</dl>
               </li>
             </ul>
@@ -453,7 +453,7 @@ export default function Terminal() {
                 <tr>
                   <td colSpan={2}>
                     Typing skill with{" "}
-                    <a href="https://monkeytype.com/" target="_blank" className="underline italic hover:text-term-accent">
+                    <a href="https://monkeytype.com/" target="_blank" rel="noopener noreferrer" className="text-term-fg underline italic hover:text-term-accent">
                       monkeytype»
                     </a>{" "}
                     typing test.
@@ -553,8 +553,8 @@ export default function Terminal() {
                 <tr>
                   <td colSpan={2}>
                     The total time i spent on coding activity session time with{" "}
-                    <a href="https://wakatime.com/" target="_blank" className="underline italic hover:text-term-accent">
-                      wakatime<span className="text-md">»</span>
+                    <a href="https://wakatime.com/" target="_blank" rel="noopener noreferrer" className="text-term-fg underline italic hover:text-term-accent">
+                      wakatime»
                     </a>{" "}
                     metrics since i joined on{" "}
                     <HyperText as={"span"} animateOnHover={false} className="text-term-accent lowercase">

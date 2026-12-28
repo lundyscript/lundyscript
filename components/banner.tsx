@@ -94,7 +94,7 @@ export default function Banner() {
       <div className="mt-2 text-term-muted">
         <p>
           <span className="text-term-accent">LS_TERMINAL v5.0.0</span>
-          <span> - LUNDY 2026</span>
+          <span> - LUNDY {new Date().getFullYear()}</span>
         </p>
         <p className="sm:hidden">
           <span>GUEST SESSION // </span>
