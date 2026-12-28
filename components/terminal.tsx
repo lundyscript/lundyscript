@@ -308,11 +308,21 @@ export default function Terminal() {
 
       case "about":
         response = (
-          <div>
-            <p>Hello World!</p>
+          <div className="text-term-fg">
+            <p><HyperText as="span" animateOnHover={true}>Hello W0rld!</HyperText></p>
             <p>I&apos;m Lundy. A remote software developer doing web dev things based in Jember, Indonesia.</p>
             <p>Quite fond of puzzles and can say that problem solving is a passion of mine. I have a strong eye for details and design and am always keen on learning new things. Here you will find a selection of my latest works and collaborations, ask for freelance work, or just send me an invitation to grab a coffee together, virtually or not.</p>
-            <p><a href="https://drive.google.com/file/d/1iLV0r6rV-920GaBvW1_uqBjyG9OPVBmp/view?usp=sharing" target="_blank" rel="noopener noreferrer" className="text-term-accent hover:underline hover:underline-offset-4"><HyperText as={"span"} animateOnHover={true} className="lowercase">DOWNLOAD MY RESUME</HyperText></a><svg className="text-term-accent inline ml-1" aria-hidden="true" focusable="false" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16"><path d="M11.5 9.75V11.25C11.5 11.3881 11.3881 11.5 11.25 11.5H4.75C4.61193 11.5 4.5 11.3881 4.5 11.25L4.5 4.75C4.5 4.61193 4.61193 4.5 4.75 4.5H6.25H7V3H6.25H4.75C3.7835 3 3 3.7835 3 4.75V11.25C3 12.2165 3.7835 13 4.75 13H11.25C12.2165 13 13 12.2165 13 11.25V9.75V9H11.5V9.75ZM8.5 3H9.25H12.2495C12.6637 3 12.9995 3.33579 12.9995 3.75V6.75V7.5H11.4995V6.75V5.56066L8.53033 8.52978L8 9.06011L6.93934 7.99945L7.46967 7.46912L10.4388 4.5H9.25H8.5V3Z" fill="currentColor"></path></svg></p>
+            <p>
+              <a
+                href="https://drive.google.com/file/d/1W7z7RQzBcjGjb_ILeTldkGZN87432tkx/view?usp=sharing"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-term-muted hover:text-term-accent hover:underline hover:underline-offset-4"
+              >
+                DOWNLOAD MY RESUME
+                <svg className="inline ml-1" aria-hidden="true" focusable="false" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16"><path d="M11.5 9.75V11.25C11.5 11.3881 11.3881 11.5 11.25 11.5H4.75C4.61193 11.5 4.5 11.3881 4.5 11.25L4.5 4.75C4.5 4.61193 4.61193 4.5 4.75 4.5H6.25H7V3H6.25H4.75C3.7835 3 3 3.7835 3 4.75V11.25C3 12.2165 3.7835 13 4.75 13H11.25C12.2165 13 13 12.2165 13 11.25V9.75V9H11.5V9.75ZM8.5 3H9.25H12.2495C12.6637 3 12.9995 3.33579 12.9995 3.75V6.75V7.5H11.4995V6.75V5.56066L8.53033 8.52978L8 9.06011L6.93934 7.99945L7.46967 7.46912L10.4388 4.5H9.25H8.5V3Z" fill="currentColor"></path></svg>
+              </a>
+            </p>
             <br/>
           </div>
         )

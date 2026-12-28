@@ -23,6 +23,8 @@ interface HyperTextProps extends MotionProps {
   animateOnHover?: boolean;
   /** Custom character set for scramble effect. Defaults to uppercase alphabet */
   characterSet?: CharacterSet;
+  /** Allow passing through native element props (e.g. anchor href/target). */
+  [key: string]: unknown;
 }
 
 const DEFAULT_CHARACTER_SET = Object.freeze(
