@@ -66,31 +66,33 @@ function BannerClock({ short = false }: { short?: boolean }) {
 export default function Banner() {
   return (
     <div className="mb-1">
-      <pre
-        aria-label="LUNDY"
-        style={{ transform: "skewX(-10deg)" }}
-        className="font-mono text-term-logo text-[10px] leading-[11px] sm:text-[12px] sm:leading-[13px] lg:text-[14px] lg:leading-[15px] whitespace-pre select-none inline-block origin-bottom-left ml-0.5 max-w-full"
-      >
-        {LOGO_LINES.map((line, row) => (
-          <span key={row} aria-hidden="true" className="block">
-            {line.split("").map((char, col) => {
-              const diagonal = col + row * 2
-              const jitter = (row * 17 + col * 13) % 48
-              return (
-                <span
-                  key={col}
-                  className="logo-char"
-                  style={{
-                    animationDelay: `${diagonal * LOGO_PAINT_STEP_MS + jitter * LOGO_PAINT_JITTER_MS + row * LOGO_PAINT_ROW_MS}ms`,
-                  }}
-                >
-                  {char}
-                </span>
-              )
-            })}
-          </span>
-        ))}
-      </pre>
+      <div className="logo-wrap inline-block">
+        <pre
+          aria-label="LUNDY"
+          style={{ transform: "skewX(-10deg)" }}
+          className="font-mono text-term-logo text-[10px] leading-[11px] sm:text-[12px] sm:leading-[13px] lg:text-[14px] lg:leading-[15px] whitespace-pre select-none inline-block origin-bottom-left ml-1 pr-8 sm:pr-10"
+        >
+          {LOGO_LINES.map((line, row) => (
+            <span key={row} aria-hidden="true" className="block">
+              {line.split("").map((char, col) => {
+                const diagonal = col + row * 2
+                const jitter = (row * 17 + col * 13) % 48
+                return (
+                  <span
+                    key={col}
+                    className="logo-char"
+                    style={{
+                      animationDelay: `${diagonal * LOGO_PAINT_STEP_MS + jitter * LOGO_PAINT_JITTER_MS + row * LOGO_PAINT_ROW_MS}ms`,
+                    }}
+                  >
+                    {char}
+                  </span>
+                )
+              })}
+            </span>
+          ))}
+        </pre>
+      </div>
       <div className="mt-2 text-term-muted">
         <p>
           <span className="text-term-accent">LS_TERMINAL v5.0.0</span>

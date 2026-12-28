@@ -159,6 +159,45 @@ body::-webkit-scrollbar{
   animation-play-state: running;
 }
 
+.logo-wrap {
+  position: relative;
+}
+
+.theme-glitch {
+  animation: theme-flicker 150ms steps(1, end) 1;
+}
+
+@keyframes theme-flicker {
+  0% {
+    filter: none;
+    opacity: 1;
+  }
+  15% {
+    filter: invert(1);
+    opacity: 1;
+  }
+  30% {
+    filter: none;
+    opacity: 1;
+  }
+  45% {
+    filter: invert(1);
+    opacity: 0.92;
+  }
+  60% {
+    filter: none;
+    opacity: 1;
+  }
+  75% {
+    filter: invert(0.85);
+    opacity: 0.96;
+  }
+  100% {
+    filter: none;
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .boot-panel,
   .boot-content {
@@ -169,6 +208,10 @@ body::-webkit-scrollbar{
     animation: none;
     color: var(--term-logo);
     opacity: 1;
+  }
+
+  .theme-glitch {
+    animation: none !important;
   }
 }
 

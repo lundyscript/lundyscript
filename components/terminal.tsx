@@ -6,6 +6,7 @@ import { HyperText } from "@/components/magicui/hyper-text"
 import Banner from "@/components/banner"
 import BootScreen from "@/components/boot-screen"
 import Prompt from "@/components/prompt"
+import CopyButton from "@/components/copy-button"
 import {
   applyTheme,
   DEFAULT_THEME,
@@ -42,12 +43,110 @@ const COMMANDS = [
   { name: "experience", description: "Information about lundy's experience." },
   { name: "help", description: "Provides help information for lundyscript terminal commands." },
   { name: "logo", description: "Show the lundyscript logo banner." },
+  { name: "neofetch", description: "Show a quick system/profile summary." },
   { name: "performance", description: "Real time stats of lundy's typing skill and coding activity time session." },
   { name: "projects", description: "List of selected projects lundy has done in the past." },
   { name: "skills", description: "Tech stack that lundy's usually uses as a remote software developer." },
+  { name: "sudo", description: "Try to run a command as superuser." },
   { name: "theme", description: "Change the terminal theme (dark, light, or system)." },
   { name: "weather", description: "The current weather in the city where lundy lives." },
+  { name: "whoami", description: "Show current user identity (try: whoami --real)." },
 ] as const
+
+const THEME_ARGS = ["dark", "light", "system", "list", "reset", "toggle", "set", "default"] as const
+
+function getCompletions(input: string): string[] {
+  const raw = input.toLowerCase()
+  if (!raw.trim()) return []
+
+  const parts = raw.split(/\s+/).filter(Boolean)
+  const endsWithSpace = /\s$/.test(raw)
+
+  // command name completion
+  if (parts.length === 1 && !endsWithSpace) {
+    const query = parts[0]
+    return COMMANDS.map((c) => c.name).filter((name) => name.startsWith(query) && name !== query)
+  }
+
+  const cmd = parts[0]
+
+  if (cmd === "theme") {
+    // "theme <arg>"
+    if (parts.length === 1 && endsWithSpace) {
+      return THEME_ARGS.map((a) => `theme ${a}`)
+    }
+    if (parts.length === 2 && !endsWithSpace) {
+      const q = parts[1]
+      return THEME_ARGS.filter((a) => a.startsWith(q) && a !== q).map((a) => `theme ${a}`)
+    }
+    // "theme set <arg>"
+    if (parts.length === 2 && endsWithSpace && parts[1] === "set") {
+      return THEME_PREFERENCES.map((a) => `theme set ${a}`)
+    }
+    if (parts.length === 3 && parts[1] === "set" && !endsWithSpace) {
+      const q = parts[2]
+      return THEME_PREFERENCES.filter((a) => a.startsWith(q) && a !== q).map((a) => `theme set ${a}`)
+    }
+  }
+
+  if (cmd === "whoami") {
+    if (parts.length === 1 && endsWithSpace) {
+      return ["whoami --real"]
+    }
+    if (parts.length === 2 && !endsWithSpace) {
+      const q = parts[1]
+      return ["--real"].filter((a) => a.startsWith(q) && a !== q).map((a) => `whoami ${a}`)
+    }
+  }
+
+  return []
+}
+
+function getGhostSuffix(input: string): string {
+  const raw = input.toLowerCase()
+  if (!raw.trim()) return ""
+  // only suggest when there is a single best prefix match
+  const parts = raw.split(/\s+/).filter(Boolean)
+  const endsWithSpace = /\s$/.test(raw)
+
+  if (parts.length === 1 && !endsWithSpace) {
+    const query = parts[0]
+    const match = COMMANDS.map((c) => c.name).find((name) => name.startsWith(query) && name !== query)
+    return match ? match.slice(query.length) : ""
+  }
+
+  const cmd = parts[0]
+  if (cmd === "theme") {
+    if (parts.length === 1 && endsWithSpace) {
+      const match = THEME_ARGS[0]
+      return match ? match : ""
+    }
+    if (parts.length === 2 && !endsWithSpace) {
+      const q = parts[1]
+      const match = THEME_ARGS.find((a) => a.startsWith(q) && a !== q)
+      return match ? match.slice(q.length) : ""
+    }
+    if (parts.length === 2 && endsWithSpace && parts[1] === "set") {
+      const match = THEME_PREFERENCES[0]
+      return match ? match : ""
+    }
+    if (parts.length === 3 && parts[1] === "set" && !endsWithSpace) {
+      const q = parts[2]
+      const match = THEME_PREFERENCES.find((a) => a.startsWith(q) && a !== q)
+      return match ? match.slice(q.length) : ""
+    }
+  }
+
+  if (cmd === "whoami") {
+    if (parts.length === 1 && endsWithSpace) return "--real"
+    if (parts.length === 2 && !endsWithSpace) {
+      const q = parts[1]
+      return "--real".startsWith(q) && "--real" !== q ? "--real".slice(q.length) : ""
+    }
+  }
+
+  return ""
+}
 
 interface WeatherObject {
   base: string;
@@ -105,6 +204,7 @@ export default function Terminal() {
   const [themePreference, setThemePreference] = useState<ThemePreference>("system")
   const [themeName, setThemeName] = useState<ThemeName>(DEFAULT_THEME)
   const [themeReady, setThemeReady] = useState(false)
+  const [themeGlitch, setThemeGlitch] = useState(false)
   const [output, setOutput] = useState<CommandOutput[]>([
     {
       id: 0,
@@ -137,6 +237,41 @@ export default function Terminal() {
     inputRef.current?.focus()
   }, [booted])
 
+  // Global shortcuts: "/" focuses prompt, Ctrl/Cmd+L clears.
+  useEffect(() => {
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName?.toLowerCase()
+      const typing =
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        !!target?.isContentEditable
+
+      if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (!typing) {
+          e.preventDefault()
+          inputRef.current?.focus()
+        }
+        return
+      }
+
+      if (e.key.toLowerCase() === "l" && (e.ctrlKey || e.metaKey)) {
+        // avoid hijacking when user is typing in some other field
+        if (typing && target !== inputRef.current) return
+        e.preventDefault()
+        completionRef.current = null
+        setInput("")
+        setHistoryIndex(-1)
+        setOutput((prev) => prev.slice(0, 1))
+        inputRef.current?.focus()
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [])
+
   // Resolve the initial theme after hydration so the server markup stays stable.
   // The inline script in layout.tsx has already painted the right colors.
   useEffect(() => {
@@ -146,10 +281,19 @@ export default function Terminal() {
     setThemeReady(true)
   }, [])
 
+  const prevThemeRef = useRef<ThemeName | null>(null)
+
   // Apply theme colors without overriding the stored preference
   useEffect(() => {
     if (!themeReady) return
     applyTheme(themeName)
+    if (prevThemeRef.current && prevThemeRef.current !== themeName) {
+      setThemeGlitch(false)
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => setThemeGlitch(true))
+      })
+    }
+    prevThemeRef.current = themeName
   }, [themeReady, themeName])
 
   // Follow the system preference until the user picks a theme manually
@@ -336,23 +480,38 @@ export default function Terminal() {
                 <tbody>
                   <tr>
                     <td className="pr-4 text-term-muted">WhatsApp</td>
-                    <td><a href="https://wa.me/6282245057092" target="_blank" rel="noopener noreferrer" className="text-term-accent hover:underline hover:underline-offset-4">+6282245057092</a></td>
+                    <td>
+                      <a href="https://wa.me/6282245057092" target="_blank" rel="noopener noreferrer" className="text-term-accent hover:underline hover:underline-offset-4">+6282245057092</a>
+                      <CopyButton value="+6282245057092" label="Copy WhatsApp number" />
+                    </td>
                   </tr>
                   <tr>
                     <td className="pr-4 text-term-muted">Email</td>
-                    <td><a href="mailto:lundyscript@gmail.com" className="text-term-accent hover:underline hover:underline-offset-4">lundyscript@gmail.com</a></td>
+                    <td>
+                      <a href="mailto:lundyscript@gmail.com" className="text-term-accent hover:underline hover:underline-offset-4">lundyscript@gmail.com</a>
+                      <CopyButton value="lundyscript@gmail.com" label="Copy email" />
+                    </td>
                   </tr>
                   <tr>
                     <td className="pr-4 text-term-muted">GitHub</td>
-                    <td><a href="https://github.com/lundyscript" target="_blank" rel="noopener noreferrer" className="text-term-accent hover:underline hover:underline-offset-4">@lundyscript</a></td>
+                    <td>
+                      <a href="https://github.com/lundyscript" target="_blank" rel="noopener noreferrer" className="text-term-accent hover:underline hover:underline-offset-4">@lundyscript</a>
+                      <CopyButton value="https://github.com/lundyscript" label="Copy GitHub URL" />
+                    </td>
                   </tr>
                   <tr>
                     <td className="pr-4 text-term-muted">X</td>
-                    <td><a href="https://x.com/lundyscript" target="_blank" rel="noopener noreferrer" className="text-term-accent hover:underline hover:underline-offset-4">@lundyscript</a></td>
+                    <td>
+                      <a href="https://x.com/lundyscript" target="_blank" rel="noopener noreferrer" className="text-term-accent hover:underline hover:underline-offset-4">@lundyscript</a>
+                      <CopyButton value="https://x.com/lundyscript" label="Copy X URL" />
+                    </td>
                   </tr>
                   <tr>
                     <td className="pr-4 text-term-muted">Instagram</td>
-                    <td><a href="https://instagram.com/lundy.al" target="_blank" rel="noopener noreferrer" className="text-term-accent hover:underline hover:underline-offset-4">@lundy.al</a></td>
+                    <td>
+                      <a href="https://instagram.com/lundy.al" target="_blank" rel="noopener noreferrer" className="text-term-accent hover:underline hover:underline-offset-4">@lundy.al</a>
+                      <CopyButton value="https://instagram.com/lundy.al" label="Copy Instagram URL" />
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -930,6 +1089,56 @@ export default function Terminal() {
         break
       }
 
+      case "sudo":
+        isError = true
+        response = (
+          <div>
+            <p className="text-term-error">guest is not in the sudoers file. this incident will be reported.</p>
+            <br />
+          </div>
+        )
+        break
+
+      case "whoami": {
+        const arg = commandParts[1]
+        if (arg === "--real") {
+          response = (
+            <div>
+              <p><span className="text-term-accent">lundy</span> — remote software developer based in Jember, Indonesia.</p>
+              <br />
+            </div>
+          )
+        } else {
+          response = (
+            <div>
+              <p>guest</p>
+              <br />
+            </div>
+          )
+        }
+        break
+      }
+
+      case "neofetch":
+        response = (
+          <div className="mt-1">
+            <table>
+              <tbody>
+                <tr><td className="pr-4 text-term-accent">guest@lundyscript</td><td className="text-term-muted">-------------------</td></tr>
+                <tr><td className="pr-4 text-term-muted">OS</td><td>LS_TERMINAL v5.0.0</td></tr>
+                <tr><td className="pr-4 text-term-muted">Host</td><td>lundyscript.site</td></tr>
+                <tr><td className="pr-4 text-term-muted">Shell</td><td>lundyscript terminal</td></tr>
+                <tr><td className="pr-4 text-term-muted">Theme</td><td className="text-term-accent">{themePreference === "system" ? `system (${getTheme(themeName).label.toLowerCase()})` : themeName}</td></tr>
+                <tr><td className="pr-4 text-term-muted">Location</td><td>Jember, Indonesia</td></tr>
+                <tr><td className="pr-4 text-term-muted">Stack</td><td>Next.js, TypeScript, Tailwind CSS</td></tr>
+                <tr><td className="pr-4 text-term-muted">Uptime</td><td>{new Date().getFullYear() - 2017}+ years building</td></tr>
+              </tbody>
+            </table>
+            <br />
+          </div>
+        )
+        break
+
       default:
         isError = true
         response = (
@@ -976,12 +1185,20 @@ export default function Terminal() {
         setInput(existing.matches[nextIndex])
         return
       }
-      const query = input.trim().toLowerCase()
-      if (query.includes(" ")) return
-      const matches = COMMANDS.map((command) => command.name).filter((name) => name.startsWith(query))
+      const matches = getCompletions(input)
       if (matches.length === 0) return
       completionRef.current = { matches, index: 0 }
       setInput(matches[0])
+    } else if (e.key === "ArrowRight") {
+      const ghost = getGhostSuffix(input)
+      if (ghost) {
+        const el = e.currentTarget
+        const atEnd = el.selectionStart === input.length && el.selectionEnd === input.length
+        if (atEnd) {
+          e.preventDefault()
+          setInput(input + ghost)
+        }
+      }
     } else if (e.key === "ArrowUp") {
       e.preventDefault()
       completionRef.current = null
@@ -1001,6 +1218,15 @@ export default function Terminal() {
         setHistoryIndex(-1)
         setInput("")
       }
+    } else if (e.key === "Escape") {
+      e.preventDefault()
+      inputRef.current?.blur()
+    } else if (e.key === "l" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault()
+      completionRef.current = null
+      setInput("")
+      setHistoryIndex(-1)
+      setOutput((prev) => prev.slice(0, 1))
     }
   }
 
@@ -1011,15 +1237,19 @@ export default function Terminal() {
 
   const currentTheme = getTheme(themeName)
   const themeLabel = themePreference === "system" ? "System" : currentTheme.label
+  const ghostSuffix = getGhostSuffix(input)
 
   return (
     <>
       {showBootScreen && <BootScreen onComplete={handleBootComplete} />}
       <div
-        className={`relative bg-term-bg text-term-fg font-mono p-4 min-h-dvh flex flex-col text-[10pt] tracking-tighter ${booted ? "is-booted" : ""}`}
+        className={`relative bg-term-bg text-term-fg font-mono p-4 min-h-dvh flex flex-col text-[10pt] tracking-tighter ${booted ? "is-booted" : ""} ${themeGlitch ? "theme-glitch" : ""}`}
         ref={terminalRef}
         onPointerDown={handleTerminalPointer}
         onClick={handleTerminalPointer}
+        onAnimationEnd={(e) => {
+          if (e.animationName === "theme-flicker") setThemeGlitch(false)
+        }}
       >
         <div className="flex-1 overflow-auto whitespace-pre-wrap w-full sm:max-w-2xl md:max-w-2xl lg:max-w-2xl xl:max-w-2xl">
           {output.map((line, i) => (
@@ -1046,6 +1276,7 @@ export default function Terminal() {
           {!isLoading && (
             <Prompt>
               <span>{input}</span>
+              {ghostSuffix && <span className="text-term-muted/40">{ghostSuffix}</span>}
               <span
                 ref={cursorRef}
                 aria-hidden="true"
