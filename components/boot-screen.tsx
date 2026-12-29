@@ -69,11 +69,33 @@ export default function BootScreen({ onComplete }: BootScreenProps) {
     let frame = 0
     let finished = false
     const timeouts: number[] = []
-    const startedAt = performance.now()
+    let activeElapsed = 0
+    let last = performance.now()
+    let pauseUntil = 0
+    const pausePoints = [20 + Math.random() * 25, 50 + Math.random() * 20, 75 + Math.random() * 15]
+    const pauseDurations = pausePoints.map(() => 120 + Math.random() * 280)
+    const pauseTriggered = [false, false, false]
 
     const tick = (now: number) => {
-      const nextProgress = Math.min(100, Math.round(((now - startedAt) / PROGRESS_MS) * 100))
+      if (now < pauseUntil) {
+        last = now
+        frame = requestAnimationFrame(tick)
+        return
+      }
+
+      const dt = Math.min(60, now - last)
+      last = now
+      activeElapsed += dt
+      const nextProgress = Math.min(100, Math.round((activeElapsed / PROGRESS_MS) * 100))
       setProgress(nextProgress)
+
+      for (let i = 0; i < pausePoints.length; i++) {
+        if (!pauseTriggered[i] && nextProgress >= pausePoints[i] && nextProgress < 99) {
+          pauseTriggered[i] = true
+          pauseUntil = now + pauseDurations[i]
+          break
+        }
+      }
 
       if (nextProgress >= 100) {
         if (finished) return
@@ -138,7 +160,7 @@ export default function BootScreen({ onComplete }: BootScreenProps) {
           </p>
 
           <p className="mt-6 whitespace-nowrap text-[10px] text-term-muted sm:text-xs">
-            <span className="text-term-accent">LS_TERMINAL v5.0.0</span>
+            <span className="text-term-accent">LS_TERMINAL v5.33</span>
             <span> - LUNDY {new Date().getFullYear()}</span>
           </p>
         </div>

@@ -7,6 +7,7 @@ import Banner from "@/components/banner"
 import BootScreen from "@/components/boot-screen"
 import Prompt from "@/components/prompt"
 import CopyButton from "@/components/copy-button"
+import MatrixRain from "@/components/matrix-rain"
 import {
   applyTheme,
   DEFAULT_THEME,
@@ -29,6 +30,7 @@ type CommandOutput = {
   timestamp?: number
   isError?: boolean
   durationMs?: number
+  kind?: "snake-start"
 }
 
 function fakeDuration() {
@@ -38,15 +40,18 @@ function fakeDuration() {
 const COMMANDS = [
   { name: "about", description: "Basic information about lundy." },
   { name: "clear", description: "Clear the terminal screen." },
+  { name: "coffee", description: "Brew a random cup of terminal coffee." },
   { name: "contact", description: "Contact information for lundy." },
   { name: "datetime", description: "The current date and time in the lundy's timezone." },
   { name: "experience", description: "Information about lundy's experience." },
   { name: "help", description: "Provides help information for lundyscript terminal commands." },
   { name: "logo", description: "Show the lundyscript logo banner." },
+  { name: "matrix", description: "Trigger a short matrix rain effect." },
   { name: "neofetch", description: "Show a quick system/profile summary." },
   { name: "performance", description: "Real time stats of lundy's typing skill and coding activity time session." },
   { name: "projects", description: "List of selected projects lundy has done in the past." },
   { name: "skills", description: "Tech stack that lundy's usually uses as a remote software developer." },
+  { name: "snake", description: "Play a mini snake game (Esc/q to quit)." },
   { name: "sudo", description: "Try to run a command as superuser." },
   { name: "theme", description: "Change the terminal theme (dark, light, or system)." },
   { name: "weather", description: "The current weather in the city where lundy lives." },
@@ -176,7 +181,7 @@ export const Time = () => {
   }, [])
 
   return (
-    <p>The current date and time in Jember, Indonesia is: <HyperText as={"span"} animateOnHover={false} className="text-term-accent">{date.toLocaleString("ID", { timeZone: "Asia/Jakarta",  dateStyle:"full"})}</HyperText> pukul <span className="text-term-accent">{date.toLocaleString("ID", { timeZone: "Asia/Jakarta", timeStyle:"long"})}</span></p>
+    <p>The current date and time in <span className="text-term-accent">Jember, Indonesia</span> is: <HyperText as={"span"} animateOnHover={false} className="text-term-accent">{date.toLocaleString("ID", { timeZone: "Asia/Jakarta",  dateStyle:"full"})}</HyperText> pukul <span className="text-term-accent">{date.toLocaleString("ID", { timeZone: "Asia/Jakarta", timeStyle:"long"})}</span></p>
   );
 }
 
@@ -194,17 +199,54 @@ const BrailleSpinner = () => {
   return <span className="text-term-accent text-sm">{frames[frame]}</span>;
 };
 
+type Point = { x: number; y: number }
+type SnakeStatus = "playing" | "gameover"
+
+const SNAKE_W = 20
+const SNAKE_H = 12
+
+function snakeStart() {
+  const midY = Math.floor(SNAKE_H / 2)
+  return {
+    snake: [
+      { x: 8, y: midY },
+      { x: 7, y: midY },
+      { x: 6, y: midY },
+    ] as Point[],
+    dir: { x: 1, y: 0 } as Point,
+    food: { x: 14, y: midY } as Point,
+    score: 0,
+    status: "playing" as SnakeStatus,
+  }
+}
+
+function placeFood(snake: Point[]): Point {
+  for (let i = 0; i < 200; i++) {
+    const p = { x: Math.floor(Math.random() * SNAKE_W), y: Math.floor(Math.random() * SNAKE_H) }
+    if (!snake.some((s) => s.x === p.x && s.y === p.y)) return p
+  }
+  return { x: 0, y: 0 }
+}
+
 export default function Terminal() {
   const [input, setInput] = useState("")
   const [commandHistory, setCommandHistory] = useState<string[]>([])
   const [historyIndex, setHistoryIndex] = useState(-1)
-  const [isLoading, setIsLoading] = useState(false)
+  const [loadingLabel, setLoadingLabel] = useState<string | null>(null)
   const [booted, setBooted] = useState(false)
   const [showBootScreen, setShowBootScreen] = useState(true)
   const [themePreference, setThemePreference] = useState<ThemePreference>("system")
   const [themeName, setThemeName] = useState<ThemeName>(DEFAULT_THEME)
   const [themeReady, setThemeReady] = useState(false)
   const [themeGlitch, setThemeGlitch] = useState(false)
+  const [matrixActive, setMatrixActive] = useState(false)
+  const [snakeMode, setSnakeMode] = useState(false)
+  const [snakeState, setSnakeState] = useState(() => snakeStart())
+  const snakeRef = useRef(snakeState)
+  const snakeDirRef = useRef<Point>({ x: 1, y: 0 })
+  const snakeQueuedDirRef = useRef<Point>({ x: 1, y: 0 })
+  const snakeModeRef = useRef(false)
+  const snakeStartOutputIdRef = useRef<number | null>(null)
   const [output, setOutput] = useState<CommandOutput[]>([
     {
       id: 0,
@@ -220,6 +262,7 @@ export default function Terminal() {
 
   // Focus input when terminal is tapped/clicked (ignore interactive elements)
   const handleTerminalPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (snakeModeRef.current) return
     const target = e.target as HTMLElement
     if (target.closest("a, button, input, textarea, select")) return
     inputRef.current?.focus()
@@ -237,9 +280,146 @@ export default function Terminal() {
     inputRef.current?.focus()
   }, [booted])
 
+  useEffect(() => {
+    snakeRef.current = snakeState
+  }, [snakeState])
+
+  useEffect(() => {
+    snakeModeRef.current = snakeMode
+  }, [snakeMode])
+
+  useEffect(() => {
+    if (!snakeMode || snakeState.status !== "playing") return
+    const id = window.setInterval(() => {
+      const cur = snakeRef.current
+      if (cur.status !== "playing") return
+      const dir = snakeQueuedDirRef.current
+      snakeDirRef.current = dir
+      const head = cur.snake[0]
+      const next = { x: head.x + dir.x, y: head.y + dir.y }
+      const hitWall = next.x < 0 || next.y < 0 || next.x >= SNAKE_W || next.y >= SNAKE_H
+      const hitSelf = cur.snake.some((s) => s.x === next.x && s.y === next.y)
+      if (hitWall || hitSelf) {
+        const over = { ...cur, status: "gameover" as SnakeStatus }
+        snakeRef.current = over
+        setSnakeState(over)
+        return
+      }
+      const ate = next.x === cur.food.x && next.y === cur.food.y
+      const snake = [next, ...cur.snake]
+      if (!ate) snake.pop()
+      const nextState = {
+        ...cur,
+        snake,
+        dir,
+        food: ate ? placeFood(snake) : cur.food,
+        score: ate ? cur.score + 1 : cur.score,
+      }
+      snakeRef.current = nextState
+      setSnakeState(nextState)
+    }, 130)
+    return () => window.clearInterval(id)
+  }, [snakeMode, snakeState.status])
+
+  useEffect(() => {
+    if (!snakeMode) return
+    if (snakeState.status !== "gameover") return
+    setSnakeMode(false)
+    snakeModeRef.current = false
+    setOutput((prev) => {
+      const next = [...prev]
+      const startId = snakeStartOutputIdRef.current
+      const resultNode = (
+        <div>
+          <p className="text-term-error">Game over - score: {snakeState.score}</p>
+          <br />
+        </div>
+      )
+      let idx = startId != null ? next.findIndex((l) => l.id === startId) : -1
+      if (idx === -1) {
+        for (let i = next.length - 1; i >= 0; i--) {
+          if (next[i].kind === "snake-start") { idx = i; break }
+        }
+      }
+      if (idx !== -1) {
+        next[idx] = { ...next[idx], text: resultNode, kind: undefined }
+        return next
+      }
+      return [...next, { id: next.length + 1, text: resultNode, isCommand: false }]
+    })
+    snakeStartOutputIdRef.current = null
+    inputRef.current?.focus()
+  }, [snakeMode, snakeState.status, snakeState.score])
+
+  useEffect(() => {
+    if (!snakeMode) return
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      const key = e.key.toLowerCase()
+      if (key === "escape" || key === "q") {
+        e.preventDefault()
+        const score = snakeRef.current.score
+        setSnakeMode(false)
+        snakeModeRef.current = false
+        setOutput((prev) => {
+          const next = [...prev]
+          const startId = snakeStartOutputIdRef.current
+          const resultNode = (
+            <div>
+              <p className="text-term-muted">Snake ended - score: {score}</p>
+              <br />
+            </div>
+          )
+          let idx = startId != null ? next.findIndex((l) => l.id === startId) : -1
+          if (idx === -1) {
+            for (let i = next.length - 1; i >= 0; i--) {
+              if (next[i].kind === "snake-start") { idx = i; break }
+            }
+          }
+          if (idx !== -1) {
+            next[idx] = { ...next[idx], text: resultNode, kind: undefined }
+            return next
+          }
+          return [...next, { id: next.length + 1, text: resultNode, isCommand: false }]
+        })
+        snakeStartOutputIdRef.current = null
+        inputRef.current?.focus()
+        return
+      }
+      if (key === "r") {
+        e.preventDefault()
+        const fresh = snakeStart()
+        snakeRef.current = fresh
+        snakeDirRef.current = fresh.dir
+        snakeQueuedDirRef.current = fresh.dir
+        setSnakeState(fresh)
+        return
+      }
+      const map: Record<string, Point> = {
+        arrowup: { x: 0, y: -1 },
+        arrowdown: { x: 0, y: 1 },
+        arrowleft: { x: -1, y: 0 },
+        arrowright: { x: 1, y: 0 },
+        w: { x: 0, y: -1 },
+        s: { x: 0, y: 1 },
+        a: { x: -1, y: 0 },
+        d: { x: 1, y: 0 },
+      }
+      const next = map[key]
+      if (!next) return
+      e.preventDefault()
+      const cur = snakeDirRef.current
+      // prevent reversing
+      if (cur.x + next.x === 0 && cur.y + next.y === 0) return
+      snakeQueuedDirRef.current = next
+    }
+    window.addEventListener("keydown", onKeyDown, { capture: true })
+    return () => window.removeEventListener("keydown", onKeyDown, { capture: true } as any)
+  }, [snakeMode])
+
   // Global shortcuts: "/" focuses prompt, Ctrl/Cmd+L clears.
   useEffect(() => {
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (snakeModeRef.current) return
       const target = e.target as HTMLElement | null
       const tag = target?.tagName?.toLowerCase()
       const typing =
@@ -418,7 +598,7 @@ export default function Terminal() {
       },
     ])
 
-    setIsLoading(true)
+    setLoadingLabel(mainCommand === "coffee" ? "Brewing" : mainCommand === "snake" ? "Loading" : "Thinking")
 
     // Compute response synchronously
     let response: React.ReactNode
@@ -427,7 +607,7 @@ export default function Terminal() {
     switch (mainCommand) {
       case "help":
         response = (
-          <div className="mt-1">
+          <div className="mt-1 text-term-accent">
             <table>
               <tbody>
                 <tr>
@@ -436,9 +616,7 @@ export default function Terminal() {
                 {COMMANDS.map((command) => (
                   <tr key={command.name}>
                     <td className="pr-4 whitespace-nowrap align-top">
-                      <span className="text-term-accent">
-                        <HyperText as={"span"} animateOnHover={false}>{command.name}</HyperText>
-                      </span>
+                      <HyperText as={"span"} animateOnHover={false}>{command.name}</HyperText>
                     </td>
                     <td className="align-top">{command.description}</td>
                   </tr>
@@ -520,6 +698,25 @@ export default function Terminal() {
           )
           break
       
+      case "coffee": {
+        const cups = [
+          "brewing ideas...",
+          "fuel level: 87%",
+          "debug juice ready.",
+          "one more sip, one more bug fixed.",
+          "hot, dark, and production-ready.",
+        ]
+        const msg = cups[Math.floor(Math.random() * cups.length)]
+        response = (
+          <div>
+            <pre className="text-term-muted text-4xl">{`☕︎`}</pre>
+            <p className="text-term-accent">{msg}</p>
+            <br />
+          </div>
+        )
+        break
+      }
+
       case "datetime":
         response = (
           <div>
@@ -864,7 +1061,7 @@ export default function Terminal() {
                 <br />
               </li>
               <li>
-                <a href="https://github.com/lundyscript/lundyscript.git" target="_blank" rel="noopener noreferrer" className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>LUNDYSCRIPT v5.0</HyperText><span className="text-term-muted"> | </span><span className="text-term-muted hover:text-term-accent hover:underline hover:underline-offset-4">lundyscript.site<svg className="inline ml-1" aria-hidden="true" focusable="false" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16"><path d="M11.5 9.75V11.25C11.5 11.3881 11.3881 11.5 11.25 11.5H4.75C4.61193 11.5 4.5 11.3881 4.5 11.25L4.5 4.75C4.5 4.61193 4.61193 4.5 4.75 4.5H6.25H7V3H6.25H4.75C3.7835 3 3 3.7835 3 4.75V11.25C3 12.2165 3.7835 13 4.75 13H11.25C12.2165 13 13 12.2165 13 11.25V9.75V9H11.5V9.75ZM8.5 3H9.25H12.2495C12.6637 3 12.9995 3.33579 12.9995 3.75V6.75V7.5H11.4995V6.75V5.56066L8.53033 8.52978L8 9.06011L6.93934 7.99945L7.46967 7.46912L10.4388 4.5H9.25H8.5V3Z" fill="currentColor"></path></svg></span></a>
+                <a href="https://github.com/lundyscript/lundyscript.git" target="_blank" rel="noopener noreferrer" className="text-term-accent"><HyperText as={"span"} animateOnHover={false}>LUNDYSCRIPT v5.33</HyperText><span className="text-term-muted"> | </span><span className="text-term-muted hover:text-term-accent hover:underline hover:underline-offset-4">lundyscript.site<svg className="inline ml-1" aria-hidden="true" focusable="false" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16"><path d="M11.5 9.75V11.25C11.5 11.3881 11.3881 11.5 11.25 11.5H4.75C4.61193 11.5 4.5 11.3881 4.5 11.25L4.5 4.75C4.5 4.61193 4.61193 4.5 4.75 4.5H6.25H7V3H6.25H4.75C3.7835 3 3 3.7835 3 4.75V11.25C3 12.2165 3.7835 13 4.75 13H11.25C12.2165 13 13 12.2165 13 11.25V9.75V9H11.5V9.75ZM8.5 3H9.25H12.2495C12.6637 3 12.9995 3.33579 12.9995 3.75V6.75V7.5H11.4995V6.75V5.56066L8.53033 8.52978L8 9.06011L6.93934 7.99945L7.46967 7.46912L10.4388 4.5H9.25H8.5V3Z" fill="currentColor"></path></svg></span></a>
                 <p className="text-term-fg">My personal portfolio.</p>
                 <dl>2026 | Build with NextJS and TailwindCSS</dl>
                 <br />
@@ -929,6 +1126,15 @@ export default function Terminal() {
         )
         break
 
+      case "snake": {
+        response = (
+          <div>
+            <p className="text-term-accent">Snake started.</p>
+          </div>
+        )
+        break
+      }
+
       case "weather":
         if (!weatherData) {
           response = (
@@ -957,6 +1163,16 @@ export default function Terminal() {
         response = (
           <div>
             <Banner />
+            <br />
+          </div>
+        )
+        break
+
+      case "matrix":
+        setMatrixActive(true)
+        response = (
+          <div>
+            <p className="text-term-accent">Entering the matrix...</p>
             <br />
           </div>
         )
@@ -1125,13 +1341,13 @@ export default function Terminal() {
             <table>
               <tbody>
                 <tr><td className="pr-4 text-term-accent">guest@lundyscript</td><td className="text-term-muted">-------------------</td></tr>
-                <tr><td className="pr-4 text-term-muted">OS</td><td>LS_TERMINAL v5.0.0</td></tr>
-                <tr><td className="pr-4 text-term-muted">Host</td><td>lundyscript.site</td></tr>
-                <tr><td className="pr-4 text-term-muted">Shell</td><td>lundyscript terminal</td></tr>
+                <tr><td className="pr-4 text-term-muted">OS</td><td className="text-term-accent">LS_TERMINAL v5.33</td></tr>
+                <tr><td className="pr-4 text-term-muted">Host</td><td className="text-term-accent">lundyscript.site</td></tr>
+                <tr><td className="pr-4 text-term-muted">Shell</td><td className="text-term-accent">lundyscript terminal</td></tr>
                 <tr><td className="pr-4 text-term-muted">Theme</td><td className="text-term-accent">{themePreference === "system" ? `system (${getTheme(themeName).label.toLowerCase()})` : themeName}</td></tr>
-                <tr><td className="pr-4 text-term-muted">Location</td><td>Jember, Indonesia</td></tr>
-                <tr><td className="pr-4 text-term-muted">Stack</td><td>Next.js, TypeScript, Tailwind CSS</td></tr>
-                <tr><td className="pr-4 text-term-muted">Uptime</td><td>{new Date().getFullYear() - 2017}+ years building</td></tr>
+                <tr><td className="pr-4 text-term-muted">Location</td><td className="text-term-accent">Jember, Indonesia</td></tr>
+                <tr><td className="pr-4 text-term-muted">Stack</td><td className="text-term-accent">Next.js, TypeScript, Tailwind CSS</td></tr>
+                <tr><td className="pr-4 text-term-muted">Uptime</td><td className="text-term-accent">{new Date().getFullYear() - 2017}+ years building</td></tr>
               </tbody>
             </table>
             <br />
@@ -1158,9 +1374,22 @@ export default function Terminal() {
             break
           }
         }
-        return [...next, { id: next.length + 1, text: response }]
+        const id = next.length + 1
+        if (mainCommand === "snake" && !isError) {
+          snakeStartOutputIdRef.current = id
+        }
+        return [...next, { id, text: response, kind: mainCommand === "snake" && !isError ? "snake-start" : undefined }]
       })
-      setIsLoading(false)
+      setLoadingLabel(null)
+      if (mainCommand === "snake" && !isError) {
+        const fresh = snakeStart()
+        snakeRef.current = fresh
+        snakeDirRef.current = fresh.dir
+        snakeQueuedDirRef.current = fresh.dir
+        setSnakeState(fresh)
+        setSnakeMode(true)
+        inputRef.current?.blur()
+      }
     }, 1200)
   }
 
@@ -1251,6 +1480,7 @@ export default function Terminal() {
           if (e.animationName === "theme-flicker") setThemeGlitch(false)
         }}
       >
+        <MatrixRain active={matrixActive} onDone={() => setMatrixActive(false)} />
         <div className="flex-1 overflow-auto whitespace-pre-wrap w-full sm:max-w-2xl md:max-w-2xl lg:max-w-2xl xl:max-w-2xl">
           {output.map((line, i) => (
             <div key={i} className={line.isCommand ? "text-term-fg" : "text-term-muted"}>
@@ -1267,13 +1497,37 @@ export default function Terminal() {
               )}
             </div>
           ))}
-          {isLoading && (
-            <div className="flex items-center mt-1">
-              <BrailleSpinner />
-              <span className="ml-2 text-term-accent">Thinking</span>
+          {snakeMode && (
+            <div className="mt-1">
+              <p className="text-term-muted">
+                SNAKE <span className="text-term-accent">score: {snakeState.score}</span>{" "}
+                {snakeState.status === "gameover" ? (
+                  <span className="text-term-error">· game over (R restart, Esc quit)</span>
+                ) : (
+                  <span>· arrows/WASD move · Esc quit</span>
+                )}
+              </p>
+              <pre className="mt-1 leading-[1.1] text-term-fg">
+                {Array.from({ length: SNAKE_H }, (_, y) => {
+                  let row = ""
+                  for (let x = 0; x < SNAKE_W; x++) {
+                    const isHead = snakeState.snake[0].x === x && snakeState.snake[0].y === y
+                    const isBody = snakeState.snake.slice(1).some((s) => s.x === x && s.y === y)
+                    const isFood = snakeState.food.x === x && snakeState.food.y === y
+                    row += isHead ? "@" : isBody ? "o" : isFood ? "*" : "·"
+                  }
+                  return row
+                }).join("\n")}
+              </pre>
             </div>
           )}
-          {!isLoading && (
+          {loadingLabel && (
+            <div className="flex items-center mt-1">
+              <BrailleSpinner />
+              <span className="ml-2 text-term-accent">{loadingLabel}</span>
+            </div>
+          )}
+          {!loadingLabel && !snakeMode && (
             <Prompt>
               <span>{input}</span>
               {ghostSuffix && <span className="text-term-muted/40">{ghostSuffix}</span>}
