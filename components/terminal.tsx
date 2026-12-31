@@ -9,6 +9,15 @@ import Prompt from "@/components/prompt"
 import CopyButton from "@/components/copy-button"
 import MatrixRain from "@/components/matrix-rain"
 import {
+  createTetris,
+  dropTetris,
+  moveTetris,
+  renderTetris,
+  rotateTetris,
+  stepTetris,
+  type TetrisState,
+} from "@/lib/tetris"
+import {
   applyTheme,
   DEFAULT_THEME,
   getStoredTheme,
@@ -39,21 +48,25 @@ function fakeDuration() {
 
 const COMMANDS = [
   { name: "about", description: "Basic information about lundy." },
-  { name: "clear", description: "Clear the terminal screen." },
+  { name: "clear", description: "Clear the terminal screen and reset game session scores." },
   { name: "coffee", description: "Brew a random cup of terminal coffee." },
   { name: "contact", description: "Contact information for lundy." },
   { name: "datetime", description: "The current date and time in the lundy's timezone." },
   { name: "experience", description: "Information about lundy's experience." },
+  { name: "hack", description: "Play a quick timing hack simulation." },
   { name: "help", description: "Provides help information for lundyscript terminal commands." },
   { name: "logo", description: "Show the lundyscript logo banner." },
   { name: "matrix", description: "Trigger a short matrix rain effect." },
   { name: "neofetch", description: "Show a quick system/profile summary." },
   { name: "performance", description: "Real time stats of lundy's typing skill and coding activity time session." },
   { name: "projects", description: "List of selected projects lundy has done in the past." },
+  { name: "rps", description: "Play rock-paper-scissors (usage: rps rock|paper|scissors)." },
   { name: "skills", description: "Tech stack that lundy's usually uses as a remote software developer." },
   { name: "snake", description: "Play a mini snake game (Esc/q to quit)." },
   { name: "sudo", description: "Try to run a command as superuser." },
+  { name: "tetris", description: "Play a mini tetris game." },
   { name: "theme", description: "Change the terminal theme (dark, light, or system)." },
+  { name: "typing", description: "Start a mini typing test." },
   { name: "weather", description: "The current weather in the city where lundy lives." },
   { name: "whoami", description: "Show current user identity (try: whoami --real)." },
 ] as const
@@ -104,6 +117,15 @@ function getCompletions(input: string): string[] {
     }
   }
 
+  if (cmd === "rps") {
+    const opts = ["rock", "paper", "scissors"]
+    if (parts.length === 1 && endsWithSpace) return opts.map((a) => `rps ${a}`)
+    if (parts.length === 2 && !endsWithSpace) {
+      const q = parts[1]
+      return opts.filter((a) => a.startsWith(q) && a !== q).map((a) => `rps ${a}`)
+    }
+  }
+
   return []
 }
 
@@ -150,6 +172,16 @@ function getGhostSuffix(input: string): string {
     }
   }
 
+  if (cmd === "rps") {
+    const opts = ["rock", "paper", "scissors"]
+    if (parts.length === 1 && endsWithSpace) return opts[0]
+    if (parts.length === 2 && !endsWithSpace) {
+      const q = parts[1]
+      const match = opts.find((a) => a.startsWith(q) && a !== q)
+      return match ? match.slice(q.length) : ""
+    }
+  }
+
   return ""
 }
 
@@ -169,21 +201,6 @@ interface WeatherObject {
   wind: {speed: number, deg: number; gust: number}
 }
 
-export const Time = () => {
-  const [date, setDate] = useState(new Date());
-  
-  useEffect(() => {
-    const intervalId = setInterval(() => {
-      setDate(new Date());
-    }, 1000)
-
-    return () => clearInterval(intervalId);
-  }, [])
-
-  return (
-    <p>The current date and time in <span className="text-term-accent">Jember, Indonesia</span> is: <HyperText as={"span"} animateOnHover={false} className="text-term-accent">{date.toLocaleString("ID", { timeZone: "Asia/Jakarta",  dateStyle:"full"})}</HyperText> pukul <span className="text-term-accent">{date.toLocaleString("ID", { timeZone: "Asia/Jakarta", timeStyle:"long"})}</span></p>
-  );
-}
 
 const BrailleSpinner = () => {
   const frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -204,6 +221,14 @@ type SnakeStatus = "playing" | "gameover"
 
 const SNAKE_W = 20
 const SNAKE_H = 12
+
+const TYPING_TARGETS = [
+  "ship small things with care",
+  "code is read more than it is written",
+  "make it work then make it better",
+  "simplicity is a feature",
+  "the terminal is home",
+]
 
 function snakeStart() {
   const midY = Math.floor(SNAKE_H / 2)
@@ -247,6 +272,19 @@ export default function Terminal() {
   const snakeQueuedDirRef = useRef<Point>({ x: 1, y: 0 })
   const snakeModeRef = useRef(false)
   const snakeStartOutputIdRef = useRef<number | null>(null)
+  const rpsScoreRef = useRef({ win: 0, lose: 0, draw: 0 })
+  const [typingMode, setTypingMode] = useState(false)
+  const [typingTarget, setTypingTarget] = useState("")
+  const typingStartedAtRef = useRef<number>(0)
+  const typingModeRef = useRef(false)
+  const [hackMode, setHackMode] = useState(false)
+  const [hackState, setHackState] = useState({ progress: 0, status: "running" as "running" | "success" | "fail", windowOpen: false, target: 62 })
+  const hackModeRef = useRef(false)
+  const hackStateRef = useRef(hackState)
+  const [tetrisMode, setTetrisMode] = useState(false)
+  const [tetrisState, setTetrisState] = useState<TetrisState>(() => createTetris())
+  const tetrisModeRef = useRef(false)
+  const tetrisRef = useRef<TetrisState>(tetrisState)
   const [output, setOutput] = useState<CommandOutput[]>([
     {
       id: 0,
@@ -262,7 +300,7 @@ export default function Terminal() {
 
   // Focus input when terminal is tapped/clicked (ignore interactive elements)
   const handleTerminalPointer = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (snakeModeRef.current) return
+    if (snakeModeRef.current || hackModeRef.current || tetrisModeRef.current) return
     const target = e.target as HTMLElement
     if (target.closest("a, button, input, textarea, select")) return
     inputRef.current?.focus()
@@ -287,6 +325,141 @@ export default function Terminal() {
   useEffect(() => {
     snakeModeRef.current = snakeMode
   }, [snakeMode])
+
+  useEffect(() => {
+    typingModeRef.current = typingMode
+  }, [typingMode])
+
+  useEffect(() => { hackModeRef.current = hackMode }, [hackMode])
+  useEffect(() => { hackStateRef.current = hackState }, [hackState])
+  useEffect(() => { tetrisModeRef.current = tetrisMode }, [tetrisMode])
+  useEffect(() => { tetrisRef.current = tetrisState }, [tetrisState])
+
+  useEffect(() => {
+    if (!tetrisMode || tetrisState.status !== "playing") return
+    const speed = Math.max(120, 520 - tetrisState.lines * 15)
+    const id = window.setInterval(() => {
+      const cur = tetrisRef.current
+      if (cur.status !== "playing") return
+      const next = stepTetris(cur)
+      tetrisRef.current = next
+      setTetrisState(next)
+    }, speed)
+    return () => window.clearInterval(id)
+  }, [tetrisMode, tetrisState.status, tetrisState.lines])
+
+  useEffect(() => {
+    if (!tetrisMode) return
+    if (tetrisState.status !== "gameover") return
+    setTetrisMode(false)
+    tetrisModeRef.current = false
+    setOutput((prev) => [
+      ...prev,
+      { id: prev.length + 1, text: <div><p className="text-term-error">Tetris game over - <span className="text-term-accent">score:</span> <span className="text-term-accent">{tetrisState.score}</span> · <span className="text-term-accent">lines:</span> <span className="text-term-accent">{tetrisState.lines}</span></p><br /></div>, isCommand: false },
+    ])
+    inputRef.current?.focus()
+  }, [tetrisMode, tetrisState.status, tetrisState.score, tetrisState.lines])
+
+  useEffect(() => {
+    if (!tetrisMode) return
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      const key = e.key.toLowerCase()
+      if (key === "escape" || key === "q") {
+        e.preventDefault()
+        const cur = tetrisRef.current
+        setTetrisMode(false)
+        tetrisModeRef.current = false
+        setOutput((prev) => [...prev, { id: prev.length + 1, text: <div><p className="text-term-error">Tetris ended <span className="text-term-muted">-</span> <span className="text-term-accent">score:</span> <span className="text-term-accent">{cur.score}</span> <span className="text-term-muted">·</span> <span className="text-term-accent">lines:</span> <span className="text-term-accent">{cur.lines}</span></p><br /></div>, isCommand: false }])
+        inputRef.current?.focus()
+        return
+      }
+      if (key === "p") {
+        e.preventDefault()
+        const cur = tetrisRef.current
+        if (cur.status === "gameover") return
+        const next = { ...cur, status: cur.status === "paused" ? "playing" : "paused" } as TetrisState
+        tetrisRef.current = next
+        setTetrisState(next)
+        return
+      }
+      const cur = tetrisRef.current
+      if (cur.status !== "playing") return
+      let next: TetrisState | null = null
+      if (key === "arrowleft" || key === "a") next = moveTetris(cur, -1)
+      else if (key === "arrowright" || key === "d") next = moveTetris(cur, 1)
+      else if (key === "arrowdown" || key === "s") next = stepTetris(cur)
+      else if (key === "arrowup" || key === "w") next = rotateTetris(cur)
+      else if (key === " ") next = dropTetris(cur)
+      if (!next) return
+      e.preventDefault()
+      tetrisRef.current = next
+      setTetrisState(next)
+    }
+    window.addEventListener("keydown", onKeyDown, { capture: true })
+    return () => window.removeEventListener("keydown", onKeyDown, { capture: true } as any)
+  }, [tetrisMode])
+
+  useEffect(() => {
+    if (!hackMode || hackState.status !== "running") return
+    const id = window.setInterval(() => {
+      const cur = hackStateRef.current
+      if (cur.status !== "running") return
+      const nextProgress = Math.min(100, cur.progress + 2)
+      const windowOpen = nextProgress >= cur.target && nextProgress <= cur.target + 10
+      let status: "running" | "success" | "fail" = cur.status
+      if (nextProgress >= 100 && !windowOpen) status = "fail"
+      const next = { ...cur, progress: nextProgress, windowOpen: status === "running" ? windowOpen : false, status }
+      hackStateRef.current = next
+    setHackState(next)
+      if (status === "fail") {
+        window.clearInterval(id)
+        setHackMode(false)
+        hackModeRef.current = false
+        setOutput((prev) => [...prev, { id: prev.length + 1, text: <div><p className="text-term-error">Hack failed - signal missed.</p><br /></div>, isCommand: false }])
+        inputRef.current?.focus()
+      }
+    }, 90)
+    return () => window.clearInterval(id)
+  }, [hackMode, hackState.status])
+
+  useEffect(() => {
+    if (!hackMode) return
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      const key = e.key.toLowerCase()
+      if (key === "escape" || key === "q") {
+        e.preventDefault()
+        setHackMode(false)
+        hackModeRef.current = false
+        setOutput((prev) => [...prev, { id: prev.length + 1, text: <div><p className="text-term-error">Hack aborted.</p><br /></div>, isCommand: false }])
+        inputRef.current?.focus()
+        return
+      }
+      if (key === " " || key === "enter") {
+        e.preventDefault()
+        const cur = hackStateRef.current
+        if (cur.status !== "running") return
+        if (cur.windowOpen) {
+          const next = { ...cur, status: "success" as const, windowOpen: false }
+          hackStateRef.current = next
+          setHackState(next)
+          setHackMode(false)
+          hackModeRef.current = false
+          setOutput((prev) => [...prev, { id: prev.length + 1, text: <div><p className="text-term-success">Access granted. Hack success.</p><br /></div>, isCommand: false }])
+          inputRef.current?.focus()
+        } else {
+          const next = { ...cur, status: "fail" as const, windowOpen: false }
+          hackStateRef.current = next
+          setHackState(next)
+          setHackMode(false)
+          hackModeRef.current = false
+          setOutput((prev) => [...prev, { id: prev.length + 1, text: <div><p className="text-term-error">Hack failed - wrong timing.</p><br /></div>, isCommand: false }])
+          inputRef.current?.focus()
+        }
+      }
+    }
+    window.addEventListener("keydown", onKeyDown, { capture: true })
+    return () => window.removeEventListener("keydown", onKeyDown, { capture: true } as any)
+  }, [hackMode])
 
   useEffect(() => {
     if (!snakeMode || snakeState.status !== "playing") return
@@ -329,9 +502,9 @@ export default function Terminal() {
     setOutput((prev) => {
       const next = [...prev]
       const startId = snakeStartOutputIdRef.current
-      const resultNode = (
+    const resultNode = (
         <div>
-          <p className="text-term-error">Game over - score: {snakeState.score}</p>
+          <p className="text-term-error">Game over <span className="text-term-muted">-</span> <span className="text-term-accent">score:</span> <span className="text-term-accent">{snakeState.score}</span></p>
           <br />
         </div>
       )
@@ -365,7 +538,7 @@ export default function Terminal() {
           const startId = snakeStartOutputIdRef.current
           const resultNode = (
             <div>
-              <p className="text-term-muted">Snake ended - score: {score}</p>
+              <p className="text-term-muted">Snake ended - <span className="text-term-accent">score:</span> <span className="text-term-accent">{score}</span></p>
               <br />
             </div>
           )
@@ -419,7 +592,7 @@ export default function Terminal() {
   // Global shortcuts: "/" focuses prompt, Ctrl/Cmd+L clears.
   useEffect(() => {
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (snakeModeRef.current) return
+      if (snakeModeRef.current || typingModeRef.current || hackModeRef.current || tetrisModeRef.current) return
       const target = e.target as HTMLElement | null
       const tag = target?.tagName?.toLowerCase()
       const typing =
@@ -515,62 +688,77 @@ export default function Terminal() {
   }
 
 
-  // Weather API
+  // Lazy-loaded API data (fetched on command use)
   const [weatherData, setWeatherData] = useState<any>(null);
-  useEffect(() => {
-    async function getWeatherData() {
-      try {
-        const response = await fetch('/api/weather');
-        const result = await response.json();
-        setWeatherData(result.data);
-      } catch (error) {
-        console.error("Error fetching Weather data:", error);
-      }
+  const weatherPromiseRef = useRef<Promise<any> | null>(null);
+  const fetchWeather = async () => {
+    if (weatherData) return weatherData;
+    if (!weatherPromiseRef.current) {
+      weatherPromiseRef.current = (async () => {
+        try {
+          const response = await fetch('/api/weather');
+          const result = await response.json().catch(() => null);
+          const data = response.ok ? (result?.data ?? null) : null;
+          if (data) setWeatherData(data);
+          return data;
+        } catch {
+          return null;
+        } finally {
+          weatherPromiseRef.current = null;
+        }
+      })();
     }
-    getWeatherData();
-  }, []);
+    return weatherPromiseRef.current;
+  };
 
-  // monkeytype API
   const [monkeyTypeData, setMonkeyTypeData] = useState<any>(null);
-  useEffect(() => {
-    async function getMonkeyTypeData() {
-      try {
-        const response = await fetch('/api/monkeytype');
-        const result = await response.json();
-        if (!response.ok || result?.error) {
-          setMonkeyTypeData({ error: result?.error || `HTTP ${response.status}`, details: result?.details });
-          return;
+  const monkeyPromiseRef = useRef<Promise<any> | null>(null);
+  const fetchMonkeyType = async () => {
+    if (monkeyTypeData && !monkeyTypeData.error) return monkeyTypeData;
+    if (!monkeyPromiseRef.current) {
+      monkeyPromiseRef.current = (async () => {
+        try {
+          const response = await fetch('/api/monkeytype');
+          const result = await response.json().catch(() => null);
+          if (!response.ok || result?.error) {
+            return { error: result?.error || `HTTP ${response.status}`, details: result?.details };
+          }
+          setMonkeyTypeData(result);
+          return result;
+        } catch {
+          return { error: "Failed to fetch Monkeytype data" };
+        } finally {
+          monkeyPromiseRef.current = null;
         }
-        setMonkeyTypeData(result);
-      } catch (error) {
-        console.error("Error fetching Monkeytype data:", error);
-        setMonkeyTypeData({ error: "Failed to fetch Monkeytype data" });
-      }
+      })();
     }
-    getMonkeyTypeData();
-  }, []);
+    return monkeyPromiseRef.current;
+  };
 
-  // wakatime API
   const [wakaTimeData, setWakaTimeData] = useState<any>(null);
-  useEffect(() => {
-    async function getWakaTimeData() {
-      try {
-        const response = await fetch('/api/wakatime');
-        const result = await response.json();
-        if (!response.ok || result?.error) {
-          console.error("Error fetching WakaTime data:", result?.error || response.status);
-          setWakaTimeData({ error: result?.error || `HTTP ${response.status}`, details: result?.details });
-          return;
+  const wakaPromiseRef = useRef<Promise<any> | null>(null);
+  const fetchWakaTime = async () => {
+    if (wakaTimeData && !wakaTimeData.error) return wakaTimeData;
+    if (!wakaPromiseRef.current) {
+      wakaPromiseRef.current = (async () => {
+        try {
+          const response = await fetch('/api/wakatime');
+          const result = await response.json().catch(() => null);
+          if (!response.ok || result?.error) {
+            return { error: result?.error || `HTTP ${response.status}`, details: result?.details };
+          }
+          setWakaTimeData(result);
+          return result;
+        } catch {
+          return { error: "Failed to fetch WakaTime data" };
+        } finally {
+          wakaPromiseRef.current = null;
         }
-        setWakaTimeData(result);
-      } catch (error) {
-        console.error("Error fetching WakaTime data:", error);
-        setWakaTimeData({ error: "Failed to fetch WakaTime data" });
-      }
+      })();
     }
-    getWakaTimeData();
-  }, []);
-  const handleCommand = (cmd: string) => {
+    return wakaPromiseRef.current;
+  };
+  const handleCommand = async (cmd: string) => {
     completionRef.current = null
     setCommandHistory((prev) => [...prev, cmd])
     setHistoryIndex(-1)
@@ -581,6 +769,13 @@ export default function Terminal() {
 
     if (mainCommand === "clear") {
       setOutput((prev) => prev.slice(0, 1))
+      rpsScoreRef.current = { win: 0, lose: 0, draw: 0 }
+      setSnakeMode(false); snakeModeRef.current = false
+      setTypingMode(false); typingModeRef.current = false; setTypingTarget("")
+      setHackMode(false); hackModeRef.current = false
+      setTetrisMode(false); tetrisModeRef.current = false
+      setMatrixActive(false)
+      setLoadingLabel(null)
       return
     }
 
@@ -598,18 +793,38 @@ export default function Terminal() {
       },
     ])
 
-    setLoadingLabel(mainCommand === "coffee" ? "Brewing" : mainCommand === "snake" ? "Loading" : "Thinking")
+    setLoadingLabel(mainCommand === "coffee" ? "Brewing" : (mainCommand === "snake" || mainCommand === "typing" || mainCommand === "hack" || mainCommand === "tetris") ? "Loading" : "Thinking")
 
-    // Compute response synchronously
+    let weather = weatherData
+    let monkey = monkeyTypeData
+    let waka = wakaTimeData
+    if (mainCommand === "weather") {
+      weather = await fetchWeather()
+    }
+    if (mainCommand === "performance") {
+      ;[monkey, waka] = await Promise.all([fetchMonkeyType(), fetchWakaTime()])
+    }
+
+    // Compute response
     let response: React.ReactNode
     let isError = false
 
     switch (mainCommand) {
+      case "hack": {
+        response = (
+          <div>
+            <p className="text-term-accent">Hack simulation initialized.</p>
+            <p className="text-term-muted">Press Space/Enter when the signal window is OPEN. Esc to abort.</p>
+          </div>
+        )
+        break
+      }
+
       case "help":
         response = (
           <div className="mt-1 text-term-accent">
             <table>
-              <tbody>
+            <tbody>
                 <tr>
                   <td colSpan={2}>Available commands:</td>
                 </tr>
@@ -717,14 +932,25 @@ export default function Terminal() {
         break
       }
 
-      case "datetime":
+      case "datetime": {
+        const now = new Date()
         response = (
           <div>
-            <Time/>
+            <p>
+              The current date and time in <span className="text-term-accent">Jember, Indonesia</span> is:{" "}
+              <span className="text-term-accent">
+                {now.toLocaleString("ID", { timeZone: "Asia/Jakarta", dateStyle: "full" })}
+              </span>{" "}
+              pukul{" "}
+              <span className="text-term-accent">
+                {now.toLocaleString("ID", { timeZone: "Asia/Jakarta", timeStyle: "long" })}
+              </span>
+            </p>
             <br/>
           </div>
         )
         break
+      }
 
       case "experience":
         response = (
@@ -766,15 +992,15 @@ export default function Terminal() {
       
       case "performance": {
         const monkeyOk =
-          monkeyTypeData &&
-          !monkeyTypeData.error &&
-          Array.isArray(monkeyTypeData.result) &&
-          monkeyTypeData.result.length > 0;
+          monkey &&
+          !monkey.error &&
+          Array.isArray(monkey.result) &&
+          monkey.result.length > 0;
         const wakaOk =
-          wakaTimeData &&
-          !wakaTimeData.error &&
-          wakaTimeData.profile &&
-          wakaTimeData.result;
+          waka &&
+          !waka.error &&
+          waka.profile &&
+          waka.result;
 
         if (!monkeyOk && !wakaOk) {
           response = (
@@ -786,22 +1012,22 @@ export default function Terminal() {
         } else {
           let monkeySection: React.ReactNode = null;
           if (monkeyOk) {
-            const highestwpm = Math.max(...monkeyTypeData.result.map((o: { wpm: number }) => o.wpm));
+            const highestwpm = Math.max(...monkey.result.map((o: { wpm: number }) => o.wpm));
             const averagewpm = (
-              monkeyTypeData.result.reduce((acc: number, curr: { wpm: number }) => acc + curr.wpm, 0) /
-              monkeyTypeData.result.length
+              monkey.result.reduce((acc: number, curr: { wpm: number }) => acc + curr.wpm, 0) /
+              monkey.result.length
             ).toFixed(2);
-            const highestaccuracy = Math.max(...monkeyTypeData.result.map((o: { acc: number }) => o.acc));
+            const highestaccuracy = Math.max(...monkey.result.map((o: { acc: number }) => o.acc));
             const averageaccuracy = (
-              monkeyTypeData.result.reduce((acc: number, curr: { acc: number }) => acc + curr.acc, 0) /
-              monkeyTypeData.result.length
+              monkey.result.reduce((acc: number, curr: { acc: number }) => acc + curr.acc, 0) /
+              monkey.result.length
             ).toFixed(2);
             const highestconsistency = Math.max(
-              ...monkeyTypeData.result.map((o: { consistency: number }) => o.consistency),
+              ...monkey.result.map((o: { consistency: number }) => o.consistency),
             );
             const averageconsistency = (
-              monkeyTypeData.result.reduce((acc: number, curr: { consistency: number }) => acc + curr.consistency, 0) /
-              monkeyTypeData.result.length
+              monkey.result.reduce((acc: number, curr: { consistency: number }) => acc + curr.consistency, 0) /
+              monkey.result.length
             ).toFixed(2);
 
             monkeySection = (
@@ -876,33 +1102,33 @@ export default function Terminal() {
 
           let wakaSection: React.ReactNode = null;
           if (wakaOk) {
-            const startRaw = wakaTimeData.result.range?.start ?? wakaTimeData.profile.range?.start;
-            const endRaw = wakaTimeData.result.range?.end ?? wakaTimeData.profile.range?.end;
+            const startRaw = waka.result.range?.start ?? waka.profile.range?.start;
+            const endRaw = waka.result.range?.end ?? waka.profile.range?.end;
             const start = startRaw ? new Date(startRaw) : null;
             const end = endRaw ? new Date(endRaw) : null;
-            const categories = (wakaTimeData.result.categories ?? []).map((cat: any) => ({
+            const categories = (waka.result.categories ?? []).map((cat: any) => ({
               name: cat.name,
               text: cat.text,
               percent: cat.percent,
             }));
-            const editor = (wakaTimeData.result.editors ?? []).map((ed: any) => ({
+            const editor = (waka.result.editors ?? []).map((ed: any) => ({
               name: ed.name,
               text: ed.text,
               percent: ed.percent,
             }));
-            const language = (wakaTimeData.result.languages ?? []).map((lang: any) => ({
+            const language = (waka.result.languages ?? []).map((lang: any) => ({
               name: lang.name,
               text: lang.text,
               percent: lang.percent,
             }));
             const hiddenByPrivacy =
-              wakaTimeData.result.is_coding_activity_visible === false ||
-              wakaTimeData.result.is_category_usage_visible === false ||
-              wakaTimeData.result.is_editor_usage_visible === false ||
-              wakaTimeData.result.is_language_usage_visible === false;
-            const totalText = wakaTimeData.result.human_readable_total ?? "hidden by WakaTime privacy settings";
+              waka.result.is_coding_activity_visible === false ||
+              waka.result.is_category_usage_visible === false ||
+              waka.result.is_editor_usage_visible === false ||
+              waka.result.is_language_usage_visible === false;
+            const totalText = waka.result.human_readable_total ?? "hidden by WakaTime privacy settings";
             const dailyText =
-              wakaTimeData.result.human_readable_daily_average ?? "hidden by WakaTime privacy settings";
+              waka.result.human_readable_daily_average ?? "hidden by WakaTime privacy settings";
 
             wakaSection = (
               <>
@@ -922,7 +1148,7 @@ export default function Terminal() {
                     </HyperText>{" "}
                     is{" "}
                     <HyperText as={"span"} animateOnHover={false} className="text-term-accent lowercase">
-                      {wakaTimeData.profile.text ?? "n/a"}
+                      {waka.profile.text ?? "n/a"}
                     </HyperText>
                   </td>
                 </tr>
@@ -1113,6 +1339,41 @@ export default function Terminal() {
         )
         break
       
+      case "rps": {
+        const arg = (commandParts[1] || "").toLowerCase()
+        const map: Record<string, string> = { r: "rock", p: "paper", s: "scissors", rock: "rock", paper: "paper", scissors: "scissors" }
+        const user = map[arg]
+        if (!user) {
+          isError = true
+          response = (
+            <div>
+              <p className="text-term-error">Usage: rps &lt;rock|paper|scissors&gt;</p>
+              <br />
+            </div>
+          )
+          break
+        }
+        const opts = ["rock", "paper", "scissors"] as const
+        const bot = opts[Math.floor(Math.random() * opts.length)]
+        let result: "win" | "lose" | "draw" = "draw"
+        if (user === bot) result = "draw"
+        else if ((user === "rock" && bot === "scissors") || (user === "paper" && bot === "rock") || (user === "scissors" && bot === "paper")) result = "win"
+        else result = "lose"
+        rpsScoreRef.current[result] += 1
+        const score = rpsScoreRef.current
+        response = (
+          <div>
+            <p><span className="text-term-muted">you:</span> <span className="text-term-accent">{user}</span> <span className="text-term-muted">vs</span> <span className="text-term-muted">bot:</span> <span className="text-term-accent">{bot}</span></p>
+            <p className={result === "win" ? "text-term-success" : result === "lose" ? "text-term-error" : "text-term-muted"}>
+              {result === "win" ? "You win!" : result === "lose" ? "You lose." : "Draw."}
+            </p>
+            <p className="text-term-muted">score: {score.win}W {score.lose}L {score.draw}D</p>
+            <br />
+          </div>
+        )
+        break
+      }
+
       case "skills":
         response = (
           <div>
@@ -1135,8 +1396,18 @@ export default function Terminal() {
         break
       }
 
+      case "typing": {
+        response = (
+          <div>
+            <p className="text-term-accent">typing test started.</p>
+            <p className="text-term-muted">type the text below and press enter. esc to cancel</p>
+          </div>
+        )
+        break
+      }
+
       case "weather":
-        if (!weatherData) {
+        if (!weather) {
           response = (
             <div>
               <p>Error loading data.</p>
@@ -1144,10 +1415,10 @@ export default function Terminal() {
             </div>
           )
         } else {
-          const temp = weatherData.main.temp+"°C."
-          const feels_like = weatherData.main.feels_like+"°C."
-          const description = weatherData.weather[0].description+"."
-          const icon = "https://openweathermap.org/img/wn/"+weatherData.weather[0].icon+".png"
+          const temp = weather.main.temp+"°C."
+          const feels_like = weather.main.feels_like+"°C."
+          const description = weather.weather[0].description+"."
+          const icon = "https://openweathermap.org/img/wn/"+weather.weather[0].icon+".png"
           response = (
             <div>
               <p>The current temperature in Jember, Indonesia is: <HyperText as={"span"} animateOnHover={false} className="text-term-accent">{temp}</HyperText></p>
@@ -1162,7 +1433,7 @@ export default function Terminal() {
       case "logo":
         response = (
           <div>
-            <Banner />
+            <Banner staticDate={new Date()} />
             <br />
           </div>
         )
@@ -1177,6 +1448,16 @@ export default function Terminal() {
           </div>
         )
         break
+
+      case "tetris": {
+        response = (
+          <div>
+            <p className="text-term-accent">Tetris started.</p>
+            <p className="text-term-muted">Arrows move/rotate(Up) · Space drop · P pause · Esc/Q quit</p>
+          </div>
+        )
+        break
+      }
 
       case "theme": {
         const args = commandParts.slice(1)
@@ -1390,7 +1671,31 @@ export default function Terminal() {
         setSnakeMode(true)
         inputRef.current?.blur()
       }
-    }, 1200)
+      if (mainCommand === "typing" && !isError) {
+        const target = TYPING_TARGETS[Math.floor(Math.random() * TYPING_TARGETS.length)]
+        setTypingTarget(target)
+        typingStartedAtRef.current = Date.now()
+        setTypingMode(true)
+        setInput("")
+        setTimeout(() => inputRef.current?.focus(), 0)
+      }
+      if (mainCommand === "hack" && !isError) {
+        const hs = { progress: 0, status: "running" as const, windowOpen: false, target: 45 + Math.floor(Math.random() * 35) }
+        hackStateRef.current = hs
+        setHackState(hs)
+        setHackMode(true)
+        hackModeRef.current = true
+        inputRef.current?.blur()
+      }
+      if (mainCommand === "tetris" && !isError) {
+        const ts = createTetris()
+        tetrisRef.current = ts
+        setTetrisState(ts)
+        setTetrisMode(true)
+        tetrisModeRef.current = true
+        inputRef.current?.blur()
+      }
+    }, (mainCommand === "weather" || mainCommand === "performance") ? 0 : 1200)
   }
 
   const runCommand = (cmd: string) => {
@@ -1400,6 +1705,101 @@ export default function Terminal() {
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (typingMode) {
+      if (e.key === "Escape") {
+        e.preventDefault()
+        const typed = input
+        const target = typingTarget
+        setTypingMode(false)
+        typingModeRef.current = false
+        setInput("")
+        setOutput((prev) => [
+          ...prev,
+          {
+            id: prev.length + 1,
+            text: (
+              <div className="mt-1">
+                <p>
+                  <span className="text-term-muted">target : </span>
+                  <span className="text-term-muted">{target}</span>
+                </p>
+                <p>
+                  <span className="text-term-muted">typed  : </span>
+                  {typed.split("").map((ch, i) => {
+                    const expected = target[i]
+                    const cls =
+                      expected == null
+                        ? "text-term-error"
+                        : ch === expected
+                          ? "text-term-accent"
+                          : "text-term-error"
+                    return <span key={i} className={cls}>{ch === " " ? "\u00A0" : ch}</span>
+                  })}
+                  {typed.length === 0 && <span className="text-term-muted">(empty)</span>}
+                </p>
+                <p className="text-term-muted">typing test cancelled.</p>
+                <br />
+              </div>
+            ),
+            isCommand: false,
+          },
+        ])
+        return
+      }
+      if (e.key === "Enter") {
+        e.preventDefault()
+        const typed = input
+        const target = typingTarget
+        const elapsedMs = Math.max(1, Date.now() - typingStartedAtRef.current)
+        const minutes = elapsedMs / 60000
+        const words = typed.trim().length === 0 ? 0 : typed.trim().split(/\s+/).length
+        const wpm = Math.round(words / minutes)
+        let correct = 0
+        const len = Math.max(target.length, typed.length)
+        for (let i = 0; i < len; i++) {
+          if (target[i] === typed[i]) correct++
+        }
+        const accuracy = len === 0 ? 100 : Math.round((correct / len) * 100)
+        setTypingMode(false)
+        setInput("")
+        setOutput((prev) => [
+          ...prev,
+          {
+            id: prev.length + 1,
+            text: (
+              <div className="mt-1">
+                <p>
+                  <span className="text-term-muted">target : </span>
+                  <span className="text-term-muted">{target}</span>
+                </p>
+                <p>
+                  <span className="text-term-muted">typed  : </span>
+                  {typed.split("").map((ch, i) => {
+                    const expected = target[i]
+                    const cls =
+                      expected == null
+                        ? "text-term-error"
+                        : ch === expected
+                          ? "text-term-accent"
+                          : "text-term-error"
+                    return <span key={i} className={cls}>{ch === " " ? "\u00A0" : ch}</span>
+                  })}
+                  {typed.length === 0 && <span className="text-term-muted">(empty)</span>}
+                </p>
+                <p className="text-term-muted">
+                  wpm : <span className="text-term-accent">{wpm}</span> | accuracy : <span className="text-term-accent">{accuracy}%</span> | time : <span className="text-term-accent">{(elapsedMs / 1000).toFixed(1)}s</span>
+                </p>
+                <br />
+              </div>
+            ),
+            isCommand: false,
+          },
+        ])
+        return
+      }
+      // allow normal typing
+      return
+    }
     if (e.key === "Enter") {
       if (input.trim()) {
         handleCommand(input)
@@ -1527,14 +1927,65 @@ export default function Terminal() {
               <span className="ml-2 text-term-accent">{loadingLabel}</span>
             </div>
           )}
-          {!loadingLabel && !snakeMode && (
+          {typingMode && (
+            <div className="mt-1">
+              <p>
+                <span className="text-term-muted">target : </span>
+                <span className="text-term-muted">{typingTarget}</span>
+              </p>
+              <p>
+                <span className="text-term-muted">typed  : </span>
+                {input.split("").map((ch, i) => {
+                  const expected = typingTarget[i]
+                  const cls =
+                    expected == null
+                      ? "text-term-error"
+                      : ch === expected
+                        ? "text-term-accent"
+                        : "text-term-error"
+                  return (
+                    <span key={i} className={cls}>
+                      {ch === " " ? "\u00A0" : ch}
+                    </span>
+                  )
+                })}
+                <span
+                  key={`typing-cursor-${themeName}`}
+                  ref={cursorRef}
+                  aria-hidden="true"
+                  className="ml-0.5 inline-block h-[1.1em] w-2 align-[-0.16em] bg-current text-term-fg animate-blink"
+                />
+              </p>
+            </div>
+          )}
+          {hackMode && (
+            <div>
+              <p className="text-term-muted">HACK SIMULATION <span className={hackState.windowOpen ? "text-term-success" : "text-term-accent"}>{hackState.windowOpen ? "WINDOW OPEN" : "SCANNING..."}</span></p>
+              <p className="text-term-fg">[{("#".repeat(Math.floor(hackState.progress / 5))).padEnd(20, ".")}] {hackState.progress}%</p>
+              <p className="text-term-muted">Press Space/Enter on OPEN · Esc abort</p>
+            </div>
+          )}
+          {tetrisMode && (
+            <div className="mt-1">
+              <p className="text-term-muted">
+                TETRIS <span className="text-term-accent">score: {tetrisState.score}</span> <span className="text-term-muted">lines: {tetrisState.lines}</span>{" "}
+                {tetrisState.status === "paused" ? <span className="text-term-accent">· paused</span> : <span>· arrows move · up rotate · space drop · p pause · esc quit</span>}
+              </p>
+              <pre className="mt-1 leading-[1.1] text-term-fg">
+                {renderTetris(tetrisState).map((row) => `|${row}|`).join("\n")}
+                {"\n+" + "--".repeat(10) + "+"}
+              </pre>
+            </div>
+          )}
+          {!loadingLabel && !snakeMode && !typingMode && !hackMode && !tetrisMode && (
             <Prompt>
               <span>{input}</span>
               {ghostSuffix && <span className="text-term-muted/40">{ghostSuffix}</span>}
               <span
+                key={`prompt-cursor-${themeName}`}
                 ref={cursorRef}
                 aria-hidden="true"
-                className="ml-0.5 inline-block h-[1.1em] w-2 align-[-0.16em] bg-term-fg animate-blink"
+                className="ml-0.5 inline-block h-[1.1em] w-2 align-[-0.16em] bg-current text-term-fg animate-blink"
               />
             </Prompt>
           )}

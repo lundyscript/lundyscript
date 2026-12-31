@@ -16,10 +16,11 @@ const LOGO_PAINT_STEP_MS = 5
 const LOGO_PAINT_ROW_MS = 10
 const LOGO_PAINT_JITTER_MS = 2
 
-function BannerClock({ short = false }: { short?: boolean }) {
-  const [date, setDate] = useState<Date | null>(null)
+function BannerClock({ short = false, frozenDate }: { short?: boolean; frozenDate?: Date }) {
+  const [date, setDate] = useState<Date | null>(frozenDate ?? null)
 
   useEffect(() => {
+    if (frozenDate) return
     const tick = () => setDate(new Date())
     const timeoutId = setTimeout(tick, 0)
     const id = setInterval(tick, 1000)
@@ -27,7 +28,7 @@ function BannerClock({ short = false }: { short?: boolean }) {
       clearTimeout(timeoutId)
       clearInterval(id)
     }
-  }, [])
+  }, [frozenDate])
 
   if (!date) return <>...</>
 
@@ -63,7 +64,7 @@ function BannerClock({ short = false }: { short?: boolean }) {
   )
 }
 
-export default function Banner() {
+export default function Banner({ staticDate }: { staticDate?: Date } = {}) {
   return (
     <div className="mb-1">
       <div className="logo-wrap inline-block">
@@ -101,7 +102,7 @@ export default function Banner() {
         <p className="sm:hidden">
           <span>GUEST SESSION // </span>
           <span className="text-term-accent">
-            <BannerClock short />
+            <BannerClock short frozenDate={staticDate} />
           </span>
         </p>
         <p className="hidden sm:block">
@@ -109,7 +110,7 @@ export default function Banner() {
           <span className="text-term-accent">JEMBER, ID</span>
           <span> - </span>
           <span className="text-term-accent">
-            <BannerClock />
+            <BannerClock frozenDate={staticDate} />
           </span>
         </p>
       </div>

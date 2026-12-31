@@ -53,8 +53,8 @@ body::-webkit-scrollbar{
 }
 
 @keyframes blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
+  0%, 100% { background-color: currentColor; }
+  50% { background-color: transparent; }
 }
 
 .animate-blink {
@@ -204,6 +204,10 @@ body::-webkit-scrollbar{
 
   .theme-glitch {
     animation: none !important;
+  }
+
+  .animate-blink {
+    animation: none;
   }
 }
 

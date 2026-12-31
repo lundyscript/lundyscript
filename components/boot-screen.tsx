@@ -139,7 +139,7 @@ export default function BootScreen({ onComplete }: BootScreenProps) {
         <div className="flex w-full max-w-[320px] flex-col">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-term-fg sm:text-sm">
             {step}
-            <span className="ml-1 inline-block h-[1em] w-[0.55em] translate-y-[0.12em] animate-blink bg-term-accent" />
+            <span className="ml-1 inline-block h-[1em] w-[0.55em] translate-y-[0.12em] animate-blink bg-term-accent text-term-accent" />
           </p>
 
           <div className="mt-5 h-[38px] w-fit overflow-hidden rounded-none border border-term-muted p-[3px] bg-transparent">
